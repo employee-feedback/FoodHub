@@ -82,9 +82,26 @@ Esta actualización agrega el registro y seguimiento de incidencias y las fotos 
 
 La carpeta **FoodHub – Evidencias** queda en el Drive de la cuenta FoodHub. **No la compartas**: las fotos solo deben verse desde FoodHub, que revisa la sesión y la planta de quien las pide.
 
+### Actualización del concesionario (versión 0.6.0)
+
+Esta actualización agrega el enlace del concesionario por folio, su respuesta con fecha compromiso, prórrogas, validación de la solución, correos automáticos y el resumen diario.
+
+1. En Apps Script, **crea dos archivos de secuencia de comandos**: `Proveedor` y `Notificaciones`. Pega en cada uno el contenido de `backend/Proveedor.gs` y `backend/Notificaciones.gs`.
+2. **Reemplaza** el contenido de `Api.gs`, `Config.gs`, `Db.gs`, `Evidencias.gs`, `Incidencias.gs`, `Schema.gs` y `Setup.gs`.
+3. Reemplaza `appsscript.json`. Ahora incluye el permiso para crear tareas programadas.
+4. Ejecuta `setup`. Google pedirá autorizar el permiso nuevo (*Permitir*). En el registro deben aparecer **Tarea creada: cola de correos cada 15 min** y **Tarea creada: resumen diario a las 8:00**, además de las columnas y hojas nuevas (`CFG_Contactos`, `CFG_Parametros`).
+5. **Implementar > Gestionar implementaciones > Editar > Versión: Nueva versión > Implementar.** La URL `/exec` debe decir `"version":"0.6.0"`.
+6. En FoodHub, **Configuración > Contactos**: agrega el correo del comedor de cada planta (tipo *Comedor*), el del coordinador (tipo *Coordinador*, planta *Todas*) y el de Servicios (tipo *Servicios*, planta *Todas*).
+7. En **Configuración > Usuarios**, pon la **planta base** a cada enfermera para que reciba el resumen de su planta.
+
+Solo los folios registrados desde este momento se avisan al concesionario. Para mandar uno anterior, ábrelo y usa **Enviar enlace nuevo**.
+
+Para revisar los correos: **Configuración > Correos** muestra los enviados, los pendientes y la cuota del día. Si un aviso se detuvo (por ejemplo, porque falta el correo de una planta), ahí aparece el motivo.
+
 ## Reglas de seguridad
 
 - No compartas la hoja **FoodHub – Base de datos** ni la carpeta **FoodHub – Evidencias** con nadie. Quien pueda editarla se salta las validaciones y la bitácora.
 - No copies la propiedad `PEPPER` fuera del proyecto. Si se filtra, bórrala y ejecuta `setup()`: se genera otra y todas las sesiones se cierran.
 - Para quitar el acceso a alguien, desactívalo en **Configuración > Usuarios**. Sus sesiones se cierran de inmediato.
+- El enlace del concesionario abre un solo folio. Si llegó a quien no debía, abre el folio y usa **Enviar enlace nuevo**: los anteriores dejan de funcionar.
 - `config.js` solo contiene datos públicos. Nunca pongas contraseñas ni claves ahí.

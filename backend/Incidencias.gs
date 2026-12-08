@@ -4,13 +4,18 @@
  * Reglas:
  *  - El reporte original no se edita: los cambios posteriores son acciones con historial
  *    (quién, cuándo, antes y después).
- *  - Estados: Registrada → Cerrada (Servicios/Admin, con nota) o Cancelada (registro por error, con motivo).
- *    Una cancelada desaparece de Seguimiento e indicadores, pero se conserva en la base.
+ *  - Estados: Registrada → Respondida (el concesionario responde con causa, acción y fecha compromiso)
+ *    → Solución reportada → Cerrada (validada). También se puede cerrar directo con nota, o cancelar
+ *    (registro por error, con motivo). Una cancelada desaparece de Seguimiento e indicadores, pero se conserva.
+ *  - Quién aprueba prórrogas, valida y cierra lo define el parámetro roles_validan.
  *  - El folio sale de un contador con bloqueo: INC-<PLANTA>-<AÑO>-0001, consecutivo por planta y año.
  *  - Los campos específicos de cada tipo salen de CAT_TiposIncidencia.campos_especificos (Fase 2).
  */
 
-var INC = { REG: 'Registrada', CER: 'Cerrada', CAN: 'Cancelada' };
+var INC = { REG: 'Registrada', RES: 'Respondida', SOL: 'Solución reportada', CER: 'Cerrada', CAN: 'Cancelada' };
+var MOTIVOS_AUSENCIA = ['Vacante', 'Falta injustificada', 'Incapacidad', 'Permiso', 'Vacaciones', 'No se sabe'];
+
+function isOpen_(r) { return r.estado === INC.REG || r.estado === INC.RES || r.estado === INC.SOL; }
 var INC_TEXT_MAX = 2000;
 var INC_LIST_MAX = 1000;
 var SI_NO = ['Sí', 'No'];
@@ -53,6 +58,7 @@ var TIPO_CAMPOS = {
     { k: 'requerido', l: 'Personal requerido (plantilla)', t: 'calc' },
     { k: 'presentes', l: 'Personal presente', t: 'num', req: true },
     { k: 'faltantes', l: 'Faltantes', t: 'calc' },
+    { k: 'motivo_ausencia', l: 'Motivo de la ausencia', t: 'select', o: MOTIVOS_AUSENCIA, req: true },
     { k: 'afecto_servicio', l: '¿Afectó el servicio?', t: 'bool', req: true }],
   'TIP-08': [
     { k: 'practica', l: 'Práctica observada', t: 'select', o: ['Uniforme', 'Cofia', 'Cubrebocas', 'Guantes', 'Lavado de manos', 'Otra'], req: true },
@@ -260,19 +266,41 @@ function incPublic_(r, names) {
     folio: r.folio, planta_id: r.planta_id, servicio_id: r.servicio_id, tipo_id: r.tipo_id, categoria_id: r.categoria_id,
     reporta: names[r.reporta_usuario_id] || '', detectada: r.detectada, registrada: r.registrada, dia_operativo: r.dia_operativo,
     turno: r.turno, estado: r.estado, critica: r.critica === 'SI', comensales_afectados: r.comensales_afectados,
-    cerrada: r.cerrada, version: Number(r.version)
+    cerrada: r.cerrada, fecha_compromiso: r.fecha_compromiso, version: Number(r.version)
   };
+}
+
+/** Señales de seguimiento de un folio: no son estados, se calculan al consultar. */
+function incFlags_(r, pendientes) {
+  var hoy = nowIso_().slice(0, 10);
+  var plazo = Number(param_('plazo_respuesta_horas')) || 24;
+  var limite = r.notificada ? Date.parse(r.notificada) + plazo * 3600e3 : null;
+  return {
+    sin_respuesta: !!(limite && (r.estado === INC.REG ? Date.now() > limite : r.primera_respuesta && Date.parse(r.primera_respuesta) > limite)),
+    vencida: r.estado === INC.RES && !!r.fecha_compromiso && r.fecha_compromiso < hoy,
+    prorroga: !!pendientes[r.folio] && isOpen_(r),
+    validar: r.estado === INC.SOL,
+    limite_respuesta: limite ? isoDate_(new Date(limite)) : ''
+  };
+}
+
+function pendingExtensions_() {
+  var m = {};
+  all_('TRX_Compromisos').forEach(function (c) { if (c.estado === COMP.PEN) m[c.folio] = c; });
+  return m;
 }
 
 function apiIncList_(user, p) {
   var names = userNames_();
   var desde = String(p.desde || ''), hasta = String(p.hasta || '');
   var q = String(p.q || '').trim().toUpperCase();
+  var pend = pendingExtensions_();
   var rows = all_('TRX_Incidencias').filter(function (r) {
     if (!canSeePlant_(user, r.planta_id)) return false;
     if (r.estado === INC.CAN && !(p.canceladas && user.rol === 'adm')) return false;
     if (p.planta_id && r.planta_id !== p.planta_id) return false;
-    if (p.estado && r.estado !== p.estado) return false;
+    if (p.estado === 'abiertas' ? !isOpen_(r) : p.estado && r.estado !== p.estado) return false;
+    if (p.alerta) { r._f = incFlags_(r, pend); if (!r._f[p.alerta]) return false; }
     if (p.categoria_id && r.categoria_id !== p.categoria_id) return false;
     if (p.tipo_id && r.tipo_id !== p.tipo_id) return false;
     if (p.critica && r.critica !== 'SI') return false;
@@ -284,7 +312,9 @@ function apiIncList_(user, p) {
   });
   rows.sort(function (a, b) { return a.registrada < b.registrada ? 1 : a.registrada > b.registrada ? -1 : 0; });
   var total = rows.length;
-  return { total: total, truncado: total > INC_LIST_MAX, rows: rows.slice(0, INC_LIST_MAX).map(function (r) { return incPublic_(r, names); }) };
+  return { total: total, truncado: total > INC_LIST_MAX, rows: rows.slice(0, INC_LIST_MAX).map(function (r) {
+    var o = incPublic_(r, names); o.alertas = r._f || incFlags_(r, pend); return o;
+  }) };
 }
 
 function apiIncGet_(user, p) {
@@ -306,14 +336,34 @@ function apiIncGet_(user, p) {
       retirada: e.retirada === 'SI', motivo_retiro: e.motivo_retiro, subida: e.creado_en, subida_por: names[e.creado_por] || e.creado_por,
       propia: e.creado_por === user.correo };
   });
+  out.notificada = r.notificada;
+  out.primera_respuesta = r.primera_respuesta;
+  out.solucion_reportada = r.solucion_reportada;
+  out.solucion_verificada = r.solucion_verificada;
+  out.compromisos = all_('TRX_Compromisos').filter(function (c) { return c.folio === r.folio; }).map(function (c) {
+    return { numero: Number(c.numero), fecha: c.fecha_compromiso, estado: c.estado, solicitado: c.solicitado, motivo: c.motivo,
+      resuelto_por: names[c.resuelto_por] || c.resuelto_por, resuelto_en: c.resuelto_en, nota: c.nota_resolucion };
+  }).sort(function (a, b) { return a.numero - b.numero; });
+  out.respuestas = all_('TRX_RespuestasProveedor').filter(function (x) { return x.folio === r.folio; }).map(function (x) {
+    return { fecha: x.fecha, tipo: x.tipo, autor: x.autor === 'concesionario' ? 'Concesionario' : (names[x.autor] || x.autor),
+      causa: x.causa, accion: x.accion, responsable: x.responsable, texto: x.texto, datos: parseJson_(x.datos) };
+  });
+  var toks = all_('TRX_TokensAcceso').filter(function (t) { return t.folio === r.folio && t.revocado !== 'SI'; });
+  out.enlace = { activos: toks.length, usos: toks.reduce(function (s, t) { return s + Number(t.usos || 0); }, 0),
+    ultimo_uso: toks.map(function (t) { return t.ultimo_uso; }).filter(String).sort().pop() || '' };
+  out.alertas = incFlags_(r, pendingExtensions_());
   out.puede = incAllowed_(user, r);
   return out;
 }
 
 /** Acciones que el usuario puede hacer sobre el folio (el servidor las vuelve a validar al ejecutarlas). */
 function incAllowed_(user, r) {
-  var open = r.estado === INC.REG;
+  var open = isOpen_(r);
+  var pend = open && all_('TRX_Compromisos').some(function (c) { return c.folio === r.folio && c.estado === COMP.PEN; });
   return {
+    prorroga: pend && hasPerm_(user, 'prorroga.aprobar'),
+    validar: r.estado === INC.SOL && hasPerm_(user, 'solucion.validar'),
+    enlace: open && hasPerm_(user, 'enlace.revocar'),
     nota: r.estado !== INC.CAN && hasPerm_(user, 'incidencia.nota'),
     evidencia: r.estado !== INC.CAN && hasPerm_(user, 'evidencia.subir'),
     afectacion: open && hasPerm_(user, 'incidencia.afectacion'),
@@ -341,7 +391,7 @@ function apiIncSummary_(user, p) {
     return r.estado !== INC.CAN && canSeePlant_(user, r.planta_id) && (!p.planta_id || r.planta_id === p.planta_id);
   });
   rows.forEach(function (r) {
-    if (r.estado === INC.REG) { out.abiertas++; if (r.critica === 'SI') out.criticas_abiertas++; }
+    if (isOpen_(r)) { out.abiertas++; if (r.critica === 'SI') out.criticas_abiertas++; }
     var dm = String(r.detectada).slice(0, 7);
     if (dm === month) out.registradas_mes++;
     if (r.estado === INC.CER && String(r.cerrada).slice(0, 7) === month) out.cerradas_mes++;
@@ -399,6 +449,7 @@ function apiIncCreate_(user, p) {
   }, user.correo);
   history_(folio, user.correo, 'registro', '', '', { tipo_id: tipo.tipo_id, estado: INC.REG });
   if (tipo.tipo_id === 'TIP-07') openEvent_(folio, detIso, datos, comensales, user.correo);
+  enqueue_('nuevo', folio);
   logEvent_(user.correo, 'incidencia.crear', 'incidencia', folio, null, { planta_id: plantaId, tipo_id: tipo.tipo_id });
   return { folio: folio, version: 1 };
 }
@@ -410,7 +461,7 @@ function apiIncAction_(user, p) {
   var accion = String(p.accion || '');
   if (!can.hasOwnProperty(accion) || accion === 'evidencia') throw new AppError('BAD_REQUEST', 'Acción desconocida.');
   if (!can[accion]) {
-    if (r.estado !== INC.REG) throw new AppError('VALIDATION', 'El folio está ' + r.estado.toLowerCase() + '; ya no admite esa acción.');
+    if (!isOpen_(r)) throw new AppError('VALIDATION', 'El folio está ' + r.estado.toLowerCase() + '; ya no admite esa acción.');
     throw new AppError('FORBIDDEN', 'Tu rol no tiene permiso para esta acción.', 403);
   }
   if (accion !== 'nota' && p.version !== undefined && p.version !== null && Number(p.version) !== Number(r.version)) {
@@ -475,6 +526,15 @@ function apiIncAction_(user, p) {
     if (tipo.tipo_id === 'TIP-07') openEvent_(r.folio, now, nd, nc, actor);
   }
 
+  if (accion === 'prorroga') res = resolveExtension_(user, r, p, texto);
+  if (accion === 'validar') res = validateSolution_(user, r, p, texto);
+  if (accion === 'enlace') {
+    var n = revokeTokens_(r.folio);
+    enqueue_('enlace_nuevo', r.folio);
+    history_(r.folio, actor, 'enlace', '', n ? n + (n === 1 ? ' enlace anterior revocado' : ' enlaces anteriores revocados') : '', 'enlace nuevo en camino');
+    res = { before: {}, after: r };
+  }
+
   if (accion === 'cerrar' || accion === 'cancelar') {
     if (!texto) throw new AppError('VALIDATION', accion === 'cerrar' ? 'Escribe la nota de cierre.' : 'Escribe el motivo de la cancelación.');
     var cp = accion === 'cerrar'
@@ -484,6 +544,8 @@ function apiIncAction_(user, p) {
     history_(r.folio, actor, accion === 'cerrar' ? 'cierre' : 'cancelacion', 'estado', r.estado, cp.estado);
     history_(r.folio, actor, 'nota', '', '', texto);
     closeEvents_(r.folio, now, actor);
+    if (accion === 'cancelar') revokeTokens_(r.folio);
+    else if (r.notificada) enqueue_('cerrada', r.folio);
   }
 
   logEvent_(actor, 'incidencia.' + accion, 'incidencia', r.folio, res.before, { estado: res.after.estado, tipo_id: res.after.tipo_id });

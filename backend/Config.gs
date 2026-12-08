@@ -8,11 +8,16 @@
  *   PEPPER             Secreto aleatorio para hashear tokens (lo escribe setup(); no compartir).
  *   EVID_FOLDER_ID     Carpeta privada de Drive para evidencias (la crea setup()).
  *   ALLOWED_ORIGIN     Opcional. URL de GitHub Pages; solo informativo en /health.
+ *   FRONTEND_URL       Opcional. Dirección de la página de FoodHub para los enlaces de los correos
+ *                      (si falta, se usa APP.FRONTEND_URL).
  */
 
 var APP = {
   NAME: 'FoodHub',
-  VERSION: '0.5.0',
+  VERSION: '0.6.0',
+  FRONTEND_URL: 'https://employee-feedback.github.io/FoodHub/',
+  RESUMEN_HORA: 8,                    // resumen diario a Enfermería y Servicios (lunes a viernes)
+  COLA_MINUTOS: 15,                   // cada cuánto se revisa la cola de correos
   TZ: 'America/Chihuahua',
   SESSION_REMEMBER_DAYS: 30,          // "Recordar este equipo" (como TalentHub)
   SESSION_HOURS: 6,                   // sin recordar, por ejemplo la tablet compartida

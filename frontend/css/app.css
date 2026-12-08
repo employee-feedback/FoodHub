@@ -397,3 +397,19 @@ table.ev{min-width:440px}
   .wiz-foot .prog{display:none}
 }
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+.stack{display:flex;flex-wrap:wrap;gap:4px}
+
+/* ---------- página del concesionario ---------- */
+.pv-top{background:var(--navy);color:#fff}
+.pv-top .in{max-width:880px;margin:0 auto;padding:14px 16px;display:flex;align-items:center;gap:12px}
+.pv-top .mark{width:34px;height:34px;border-radius:9px;background:linear-gradient(135deg,var(--teal),var(--blue));display:grid;place-items:center}
+.pv-top b{font-size:16px}
+.pv-top small{display:block;color:var(--navy-fg);font-size:12px}
+.pv{max-width:880px;margin:0 auto;padding:24px 16px 48px;display:flex;flex-direction:column;gap:16px}
+.pv .head h1{font-size:22px}
+.pv .acts{display:flex;flex-direction:row;flex-wrap:wrap;gap:8px}
+.pv .acts .btn{justify-content:center}
+.pv .panel{border:1px solid var(--line);border-radius:var(--r);padding:16px;background:var(--surface-2);display:flex;flex-direction:column;gap:14px}
+@media (max-width:600px){.pv .form{grid-template-columns:1fr}.pv .acts .btn{flex:1 1 100%}}
+.thumbs a.thb{display:block}
+.pv .acts .btn{height:42px;width:auto}

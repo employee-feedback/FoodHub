@@ -187,7 +187,9 @@
   function srvOf(id) { return byId('servicios', 'servicio_id', id) || {}; }
   function puestoName(id) { var p = byId('puestos', 'puesto_id', id); return p ? p.nombre : id; }
   function turnoLabel(t) { return t ? t.inicio + '–' + t.fin + ' · ' + t.dias : '—'; }
-  var ESTADO = { Registrada: ['p-reg', 'Registrada'], Cerrada: ['p-cer', 'Cerrada'], Cancelada: ['p-neu', 'Cancelada'] };
+  var ESTADO = { Registrada: ['p-reg', 'Registrada'], Respondida: ['p-res', 'Respondida'], 'Solución reportada': ['p-sol', 'Solución reportada'], Cerrada: ['p-cer', 'Cerrada'], Cancelada: ['p-neu', 'Cancelada'] };
+  var ALERTAS = [['prorroga', 'Prórroga por aprobar', 'p-sol'], ['validar', 'Solución por validar', 'p-sol'], ['vencida', 'Compromiso vencido', 'p-ven'], ['sin_respuesta', 'Sin respuesta en plazo', 'p-ven']];
+  function alertBadges(a) { return a ? ALERTAS.filter(function (x) { return a[x[0]]; }).map(function (x) { return '<span class="pill ' + x[2] + '">' + x[1] + '</span>'; }).join(' ') : ''; }
   function pill(estado) { var e = ESTADO[estado] || ['p-neu', estado]; return '<span class="pill ' + e[0] + '">' + esc(e[1]) + '</span>'; }
   function critBadge() { return '<span class="badge crit">' + I('flame', 12) + 'Crítica</span>'; }
   var TZ = 'America/Chihuahua';   // hora de planta, la misma que usa el servidor
@@ -429,14 +431,14 @@
 
   /** Tabla de incidencias (Inicio y Seguimiento). */
   function incTable(rows, compact) {
-    var h = compact ? ['Folio', 'Planta', 'Tipo', 'Detección', 'Estado'] : ['Folio', 'Planta', 'Detección', 'Servicio', 'Tipo', 'Comensales', 'Reporta', 'Estado'];
+    var h = compact ? ['Folio', 'Planta', 'Tipo', 'Detección', 'Estado'] : ['Folio', 'Planta', 'Detección', 'Servicio', 'Tipo', 'Comensales', 'Reporta', 'Compromiso', 'Estado'];
     return '<table class="inc"><thead><tr>' + h.map(function (x) { return '<th>' + x + '</th>'; }).join('') + '</tr></thead><tbody>' +
       (rows.length ? rows.map(function (r) {
         var t = tipoOf(r.tipo_id), s = srvOf(r.servicio_id);
         var tipo = esc(t.nombre) + (r.critica ? ' ' + critBadge() : '');
         var folio = '<a href="#seguimiento/' + encodeURIComponent(r.folio) + '" class="folio">' + esc(r.folio) + '</a>';
         var cells = compact ? [folio, esc(plantName(r.planta_id)), tipo, esc(fmtDate(r.detectada)), pill(r.estado)]
-          : [folio, esc(plantName(r.planta_id)), esc(fmtDate(r.detectada)), esc(s.servicio ? s.servicio + ' ' + s.inicio : '—'), tipo, esc(r.comensales_afectados || '—'), esc(r.reporta || '—'), pill(r.estado)];
+          : [folio, esc(plantName(r.planta_id)), esc(fmtDate(r.detectada)), esc(s.servicio ? s.servicio + ' ' + s.inicio : '—'), tipo, esc(r.comensales_afectados || '—'), esc(r.reporta || '—'), esc(r.fecha_compromiso ? fmtDay(r.fecha_compromiso) : '—'), '<div class="stack">' + pill(r.estado) + alertBadges(r.alertas) + '</div>'];
         return '<tr data-folio="' + esc(r.folio) + '">' + cells.map(function (c) { return '<td>' + c + '</td>'; }).join('') + '</tr>';
       }).join('') : '<tr><td colspan="' + h.length + '" class="empty-row">' + (compact ? 'Aún no hay incidencias registradas.' : 'No hay incidencias con estos filtros.') + '</td></tr>') + '</tbody></table>';
   }
@@ -619,7 +621,7 @@
   function isoDay(d) { return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10); }
   function viewSeguimiento(v, arg) {
     if (arg) return viewDetalle(arg);
-    var f = S.seg = S.seg || { estado: '', cat: '', tipo: '', desde: isoDay(new Date(Date.now() - 90 * 864e5)), hasta: '', q: '', crit: false };
+    var f = S.seg = S.seg || { estado: '', alerta: '', cat: '', tipo: '', desde: isoDay(new Date(Date.now() - 90 * 864e5)), hasta: '', q: '', crit: false };
     var c = S.cat;
     var opt = function (val, label, cur) { return '<option value="' + esc(val) + '"' + (val === cur ? ' selected' : '') + '>' + esc(label) + '</option>'; };
     view(head('Seguimiento', 'Incidencias registradas en ' + esc(S.plant ? plantName(S.plant) : 'tus plantas'),
@@ -627,7 +629,8 @@
       '<button class="btn" id="s-csv" type="button">' + I('download', 18) + 'Exportar CSV</button></div>') +
       '<div class="card"><div class="filters">' +
       '<div class="field"><label for="s-q">Folio</label><div class="ctl">' + I('search', 18) + '<input id="s-q" type="search" placeholder="Buscar folio" value="' + esc(f.q) + '"></div></div>' +
-      '<div class="field"><label for="s-es">Estado</label><select id="s-es">' + opt('', 'Todos', f.estado) + opt('Registrada', 'Registrada', f.estado) + opt('Cerrada', 'Cerrada', f.estado) + '</select></div>' +
+      '<div class="field"><label for="s-es">Estado</label><select id="s-es">' + opt('', 'Todos', f.estado) + opt('abiertas', 'Abiertas', f.estado) + ['Registrada', 'Respondida', 'Solución reportada', 'Cerrada'].map(function (e) { return opt(e, e, f.estado); }).join('') + '</select></div>' +
+      '<div class="field"><label for="s-al">Requiere atención</label><select id="s-al">' + opt('', 'Sin filtro', f.alerta) + ALERTAS.map(function (a) { return opt(a[0], a[1], f.alerta); }).join('') + '</select></div>' +
       '<div class="field"><label for="s-ca">Categoría</label><select id="s-ca">' + opt('', 'Todas', f.cat) + c.categorias.map(function (k) { return opt(k.categoria_id, k.nombre, f.cat); }).join('') + '</select></div>' +
       '<div class="field"><label for="s-ti">Tipo</label><select id="s-ti">' + opt('', 'Todos', f.tipo) + c.tipos.filter(function (t) { return !f.cat || t.categoria_id === f.cat; }).map(function (t) { return opt(t.tipo_id, t.nombre, f.tipo); }).join('') + '</select></div>' +
       '<div class="field"><label for="s-de">Desde</label><input id="s-de" type="date" value="' + esc(f.desde) + '"></div>' +
@@ -636,7 +639,7 @@
       '</div></div>' +
       '<div class="card"><div class="card-h"><div><h2 id="s-count">Cargando…</h2></div></div><div class="tablewrap" id="s-tbl"><div class="loading">Cargando…</div></div></div>');
     var load = function () {
-      FH.call('inc.list', { planta_id: S.plant || '', estado: f.estado, categoria_id: f.cat, tipo_id: f.tipo, desde: f.desde, hasta: f.hasta, critica: f.crit }).then(function (d) {
+      FH.call('inc.list', { planta_id: S.plant || '', estado: f.estado, alerta: f.alerta, categoria_id: f.cat, tipo_id: f.tipo, desde: f.desde, hasta: f.hasta, critica: f.crit }).then(function (d) {
         S.segRows = d.rows;
         draw(d);
       }).catch(function (e) { if ($('#s-tbl')) $('#s-tbl').innerHTML = '<p class="err" style="padding:16px">' + esc(e.message) + '</p>'; });
@@ -652,6 +655,7 @@
     var on = function (id, key, reload, fn) { $(id).addEventListener(id === '#s-q' ? 'input' : 'change', function (e) { f[key] = e.target.type === 'checkbox' ? e.target.checked : e.target.value; if (fn) fn(); if (reload) load(); else draw(); }); };
     on('#s-q', 'q', false);
     on('#s-es', 'estado', true);
+    on('#s-al', 'alerta', true);
     on('#s-ca', 'cat', false, function () { f.tipo = ''; viewSeguimiento(); });
     on('#s-ti', 'tipo', true);
     on('#s-de', 'desde', true);
@@ -664,12 +668,12 @@
     var q = (S.seg.q || '').trim().toUpperCase();
     var rows = (S.segRows || []).filter(function (r) { return !q || r.folio.toUpperCase().indexOf(q) >= 0; });
     var cell = function (v) { v = String(v == null ? '' : v); if (/^[=+\-@]/.test(v)) v = "'" + v; return '"' + v.replace(/"/g, '""') + '"'; };
-    var lines = [['Folio', 'Planta', 'Día operativo', 'Detección', 'Registro', 'Servicio', 'Turno', 'Categoría', 'Tipo', 'Crítica', 'Comensales afectados', 'Reporta', 'Estado', 'Cierre']];
+    var lines = [['Folio', 'Planta', 'Día operativo', 'Detección', 'Registro', 'Servicio', 'Turno', 'Categoría', 'Tipo', 'Crítica', 'Comensales afectados', 'Reporta', 'Estado', 'Fecha compromiso vigente', 'Requiere atención', 'Cierre']];
     rows.forEach(function (r) {
       var s = srvOf(r.servicio_id);
       lines.push([r.folio, plantName(r.planta_id), r.dia_operativo, String(r.detectada).slice(0, 16).replace('T', ' '), String(r.registrada).slice(0, 16).replace('T', ' '),
         s.servicio ? s.servicio + ' ' + s.inicio + '-' + s.fin : '', r.turno, catOf(r.categoria_id).nombre, tipoOf(r.tipo_id).nombre, r.critica ? 'Sí' : 'No',
-        r.comensales_afectados, r.reporta, r.estado, String(r.cerrada || '').slice(0, 16).replace('T', ' ')]);
+        r.comensales_afectados, r.reporta, r.estado, r.fecha_compromiso || '', ALERTAS.filter(function (x) { return r.alertas && r.alertas[x[0]]; }).map(function (x) { return x[1]; }).join('; '), String(r.cerrada || '').slice(0, 16).replace('T', ' ')]);
     });
     var csv = '﻿' + lines.map(function (l) { return l.map(cell).join(','); }).join('\r\n');
     var a = document.createElement('a');
@@ -681,8 +685,42 @@
 
   // ---------------- Detalle del folio ----------------
   var ACC = { registro: 'Registró la incidencia', nota: 'Nota', afectacion: 'Actualizó la afectación', reclasificar: 'Reclasificó', cierre: 'Cerró la incidencia',
-    cancelacion: 'Canceló el registro', evidencia: 'Agregó evidencia', 'evidencia.retirada': 'Retiró evidencia' };
-  var CAMPO = { faltantes: 'Faltantes', comensales_afectados: 'Comensales afectados', tipo_id: 'Tipo', estado: 'Estado' };
+    cancelacion: 'Canceló el registro', evidencia: 'Agregó evidencia', 'evidencia.retirada': 'Retiró evidencia',
+    respuesta: 'Respondió', compromiso: 'Fecha compromiso', comentario: 'Comentario del concesionario', 'prorroga.solicitud': 'Pidió prórroga',
+    'prorroga.aprobada': 'Aprobó la prórroga', 'prorroga.rechazada': 'Rechazó la prórroga', solucion: 'Reportó la solución',
+    'solucion.aceptada': 'Validó la solución y cerró', 'solucion.rechazada': 'No aceptó la solución', aviso: 'Correo enviado', enlace: 'Pidió enlace nuevo para el concesionario' };
+  var AVISO = { nuevo: 'Aviso de la incidencia al concesionario', recordatorio_respuesta: 'Recordatorio por falta de respuesta', recordatorio_compromiso: 'Recordatorio de la fecha compromiso',
+    respuesta_coordinador: 'Aviso de la respuesta al coordinador', prorroga_resultado: 'Resultado de la prórroga', validacion_resultado: 'Resultado de la validación', cerrada: 'Aviso de cierre', enlace_nuevo: 'Enlace nuevo' };
+  function actorName(a) { return a === 'concesionario' ? 'Concesionario' : a === 'sistema' ? 'FoodHub' : a; }
+  var CAMPO = { faltantes: 'Faltantes', comensales_afectados: 'Comensales afectados', tipo_id: 'Tipo', estado: 'Estado', fecha_compromiso: 'Fecha compromiso' };
+  /** Tarjeta del concesionario: aviso, respuesta, compromisos y solución. */
+  function provCard(d) {
+    var a = d.alertas || {};
+    var resp = d.respuestas.filter(function (x) { return x.tipo === 'respuesta'; })[0];
+    var st = '';
+    if (!d.notificada && d.estado === 'Registrada') st = '<div class="note">' + I('info', 18) + '<div><b>Sin aviso por correo</b>Este folio no se ha enviado al concesionario. Si hace falta, usa "Enviar enlace nuevo".</div></div>';
+    else if (d.estado === 'Registrada') st = '<div class="note' + (a.sin_respuesta ? ' warn' : '') + '">' + I(a.sin_respuesta ? 'clock-alert' : 'mail', 18) + '<div><b>' + (a.sin_respuesta ? 'Sin respuesta en el plazo' : 'Esperando respuesta') + '</b>Aviso enviado ' + esc(fmtDate(d.notificada)) + '. Plazo: ' + esc(fmtDate(a.limite_respuesta)) + '.</div></div>';
+    var rows = [];
+    if (d.notificada) rows.push(['Aviso enviado', esc(fmtDate(d.notificada))]);
+    if (d.primera_respuesta) rows.push(['Primera respuesta', esc(fmtDate(d.primera_respuesta)) + (a.sin_respuesta ? ' <span class="pill p-ven">Fuera de plazo</span>' : '')]);
+    if (d.enlace && d.enlace.ultimo_uso) rows.push(['Último acceso al enlace', esc(fmtDate(d.enlace.ultimo_uso))]);
+    var comp = d.compromisos.length ? '<div class="sub-h"><h3>Fechas compromiso</h3></div><div class="tablewrap"><table class="ev"><thead><tr><th>#</th><th>Fecha</th><th>Estado</th><th>Detalle</th></tr></thead><tbody>' +
+      d.compromisos.map(function (c) {
+        var cls = { Original: 'p-reg', Pendiente: 'p-sol', Aprobada: 'p-cer', Rechazada: 'p-ven' }[c.estado] || 'p-neu';
+        return '<tr><td>' + c.numero + '</td><td>' + esc(fmtDay(c.fecha)) + (c.fecha === d.fecha_compromiso && c.estado !== 'Rechazada' && c.estado !== 'Pendiente' ? ' <span class="muted">(vigente)</span>' : '') + '</td><td><span class="pill ' + cls + '">' + esc(c.estado === 'Original' ? 'Original' : 'Prórroga ' + c.estado.toLowerCase()) + '</span></td><td>' +
+          (c.motivo ? '<span class="pre">' + esc(c.motivo) + '</span>' : '') + (c.nota ? '<br><span class="muted">' + esc(c.nota) + '</span>' : '') + '</td></tr>';
+      }).join('') + '</tbody></table></div>' : '';
+    var items = d.respuestas.filter(function (x) { return x.tipo !== 'respuesta'; }).slice().reverse().map(function (x) {
+      var t = { comentario: 'Comentario', solucion: 'Solución reportada', validacion: x.datos && x.datos.resultado === 'aceptada' ? 'Solución validada' : 'Solución no aceptada' }[x.tipo] || x.tipo;
+      return '<li><span class="tl-dot"></span><div><b>' + esc(t) + '</b><span class="muted"> · ' + esc(x.autor) + ' · ' + esc(fmtDate(x.fecha)) + '</span>' + (x.texto ? '<p class="pre">' + esc(x.texto) + '</p>' : '') + '</div></li>';
+    }).join('');
+    return '<div class="card"><div class="card-h"><div><h2>' + I('building-2', 18) + 'Concesionario</h2><p>Lo que responde desde su enlace. No puede cambiar el reporte.</p></div></div>' + st +
+      (rows.length ? '<dl class="dl">' + rows.map(function (r) { return '<dt>' + r[0] + '</dt><dd>' + r[1] + '</dd>'; }).join('') + '</dl>' : '') +
+      (resp ? '<div class="sub-h"><h3>Respuesta</h3></div><dl class="dl"><dt>Causa</dt><dd class="pre">' + esc(resp.causa) + '</dd><dt>Acción correctiva</dt><dd class="pre">' + esc(resp.accion) + '</dd><dt>Responsable</dt><dd>' + esc(resp.responsable) + '</dd>' +
+        (resp.datos && resp.datos.motivo_ausencia ? '<dt>Motivo de la ausencia</dt><dd>' + esc(resp.datos.motivo_ausencia) + (d.datos.motivo_ausencia && d.datos.motivo_ausencia !== resp.datos.motivo_ausencia ? ' <span class="muted">(Enfermería: ' + esc(d.datos.motivo_ausencia) + ')</span>' : '') + '</dd>' : '') +
+        (resp.texto ? '<dt>Comentario</dt><dd class="pre">' + esc(resp.texto) + '</dd>' : '') + '</dl>' : '') +
+      comp + (items ? '<div class="sub-h"><h3>Seguimiento</h3></div><ol class="tl">' + items + '</ol>' : '') + '</div>';
+  }
   function viewDetalle(folio) {
     view('<div class="loading">Cargando el folio…</div>');
     FH.call('inc.get', { folio: folio }).then(function (d) { S.det = d; drawDetalle(); })
@@ -703,12 +741,13 @@
       return [esc(f.l), esc(v)];
     });
     var acts = [
+      ['validar', 'badge-check', 'Validar solución'], ['prorroga', 'calendar-days', 'Resolver prórroga'],
       ['afectacion', 'refresh-cw', 'Actualizar afectación'], ['nota', 'message-square', 'Agregar nota'], ['reclasificar', 'tags', 'Reclasificar'],
-      ['cerrar', 'circle-check', 'Cerrar incidencia'], ['cancelar', 'ban', 'Cancelar registro']
+      ['cerrar', 'circle-check', 'Cerrar incidencia'], ['enlace', 'mail', 'Enviar enlace nuevo'], ['cancelar', 'ban', 'Cancelar registro']
     ].filter(function (a) { return d.puede[a[0]]; });
     var evs = d.evidencias;
     view('<a href="#seguimiento" class="back">' + I('arrow-left', 16) + 'Seguimiento</a>' +
-      head(esc(d.folio) + ' ' + pill(d.estado) + (d.critica ? ' ' + critBadge() : ''), esc(t.nombre) + ' · ' + esc(plantName(d.planta_id)) + ' · detectada ' + esc(fmtDate(d.detectada))) +
+      head(esc(d.folio) + ' ' + pill(d.estado) + (d.critica ? ' ' + critBadge() : '') + ' ' + alertBadges(d.alertas), esc(t.nombre) + ' · ' + esc(plantName(d.planta_id)) + ' · detectada ' + esc(fmtDate(d.detectada))) +
       (d.estado === 'Cerrada' ? '<div class="note ok">' + I('circle-check', 18) + '<div><b>Cerrada ' + esc(fmtDate(d.cerrada)) + ' por ' + esc(d.cerrada_por || '—') + '</b>' + esc(d.nota_cierre) + '</div></div>' : '') +
       (d.estado === 'Cancelada' ? '<div class="note warn">' + I('ban', 18) + '<div><b>Registro cancelado</b>' + esc(d.motivo_cancelacion) + '</div></div>' : '') +
       '<div class="detail"><div class="col">' +
@@ -719,6 +758,7 @@
         ['Comensales afectados', esc(d.comensales_afectados || '—')]]) +
       '<div class="sub-h"><h3>Descripción</h3></div><p class="pre">' + esc(d.descripcion) + '</p>' +
       (datos.length ? '<div class="sub-h"><h3>Datos del tipo</h3></div>' + dl(datos) : '') + '</div>' +
+      provCard(d) +
       (d.eventos.length ? '<div class="card"><div class="card-h"><div><h2>' + I('users', 18) + 'Afectación</h2><p>Cada cambio de faltantes abre un periodo nuevo.</p></div></div><div class="tablewrap"><table class="ev"><thead><tr><th>Desde</th><th>Hasta</th><th>Puesto</th><th>Faltantes</th></tr></thead><tbody>' +
         d.eventos.map(function (e) { return '<tr><td>' + esc(fmtDate(e.inicio)) + '</td><td>' + (e.fin ? esc(fmtDate(e.fin)) : '<span class="pill p-sol">Vigente</span>') + '</td><td>' + esc(puestoName(e.puesto_id)) + '</td><td>' + esc(e.faltantes) + '</td></tr>'; }).join('') +
         '</tbody></table></div></div>' : '') +
@@ -726,24 +766,26 @@
       (d.puede.evidencia ? filePickers('d') : '') + '</div><div id="d-st"></div>' +
       (evs.length ? '<ul class="thumbs">' + evs.map(function (e) {
         return '<li class="' + (e.retirada ? 'off' : '') + '"><div class="th" data-ev="' + esc(e.evidencia_id) + '">' + (e.tipo === 'application/pdf' ? I('file-text', 28) : '<span class="skel"></span>') + '</div>' +
-          '<div class="fmeta"><b>' + esc(e.nombre) + '</b><span>' + esc(fmtDate(e.subida)) + ' · ' + esc(e.subida_por) + '</span>' +
+          '<div class="fmeta"><b>' + esc(e.nombre) + '</b><span>' + esc(fmtDate(e.subida)) + ' · ' + esc(actorName(e.subida_por)) + '</span>' +
           '<span>' + (e.retirada ? '<span class="badge neu">Retirada</span> ' + esc(e.motivo_retiro) : (e.visible_proveedor ? '<span class="badge neu">Visible para el concesionario</span>' : '<span class="badge neu">' + I('eye-off', 12) + 'Interna</span>')) + '</span>' +
           '<span class="row" style="gap:6px">' + (e.tipo === 'application/pdf' ? '<button class="btn sm" data-open="' + esc(e.evidencia_id) + '" type="button">' + I('download', 14) + 'Descargar</button>' : '') +
           (!e.retirada && d.estado !== 'Cancelada' && (e.propia || can('incidencia.cerrar')) ? '<button class="btn sm ghost" data-retire="' + esc(e.evidencia_id) + '" type="button">Retirar</button>' : '') + '</span></div></li>';
       }).join('') + '</ul>' : '<p class="muted" style="font-size:13px">' + (d.puede.evidencia ? 'Agrega fotos JPG o PNG, o documentos PDF.' : '') + '</p>') + '</div>' +
       '</div><div class="col">' +
       (acts.length ? '<div class="card"><div class="card-h"><div><h2>Acciones</h2></div></div><div class="acts">' + acts.map(function (a) {
-        return '<button class="btn' + (a[0] === 'cancelar' ? ' ghost dan' : a[0] === 'cerrar' ? ' pri' : '') + '" data-act="' + a[0] + '" type="button">' + I(a[1], 18) + a[2] + '</button>';
+        return '<button class="btn' + (a[0] === 'cancelar' ? ' ghost dan' : a[0] === 'validar' || a[0] === 'prorroga' || (a[0] === 'cerrar' && !d.puede.validar) ? ' pri' : '') + '" data-act="' + a[0] + '" type="button">' + I(a[1], 18) + a[2] + '</button>';
       }).join('') + '</div></div>' : '') +
-      (d.estado === 'Registrada' ? '<div class="note">' + I('info', 18) + '<div><b>Aviso al concesionario</b>El concesionario todavía no recibe avisos desde FoodHub. Avísale por los medios de siempre.</div></div>' : '') +
       '<div class="card"><div class="card-h"><div><h2>' + I('history', 18) + 'Línea de tiempo</h2></div></div><ol class="tl">' + d.historial.slice().reverse().map(function (h) {
         var what = ACC[h.accion] || h.accion, extra = '';
         if (h.accion === 'nota') extra = '<p class="pre">' + esc(h.despues) + '</p>';
         else if (h.accion === 'reclasificar' && h.campo === 'tipo_id') extra = '<p>' + esc(tipoOf(h.antes).nombre) + ' → <b>' + esc(tipoOf(h.despues).nombre) + '</b></p>';
         else if (h.accion === 'reclasificar') return '';
+        else if (h.accion === 'aviso') extra = '<p>' + esc(AVISO[h.campo] || h.campo) + ' · ' + esc(h.despues) + '</p>';
+        else if (h.accion === 'comentario' || h.accion === 'enlace') extra = '<p class="pre">' + esc(h.despues || h.antes) + '</p>';
+        else if (/^prorroga|^compromiso/.test(h.accion)) extra = '<p>' + esc(h.antes ? fmtDay(h.antes) : '—') + ' → <b>' + esc(fmtDay(h.despues)) + '</b></p>';
         else if (h.accion === 'evidencia' || h.accion === 'evidencia.retirada') extra = '<p>' + esc(h.campo) + (h.despues ? ' · ' + esc(h.despues) : '') + '</p>';
         else if (h.campo && h.accion !== 'cierre' && h.accion !== 'cancelacion') extra = '<p>' + esc(CAMPO[h.campo] || h.campo) + ': ' + esc(h.antes || '—') + ' → <b>' + esc(h.despues) + '</b></p>';
-        return '<li><span class="tl-dot"></span><div><b>' + esc(what) + '</b><span class="muted"> · ' + esc(h.actor) + ' · ' + esc(fmtDate(h.fecha)) + '</span>' + extra + '</div></li>';
+        return '<li><span class="tl-dot"></span><div><b>' + esc(what) + '</b><span class="muted"> · ' + esc(actorName(h.actor)) + ' · ' + esc(fmtDate(h.fecha)) + '</span>' + extra + '</div></li>';
       }).join('') + '</ol></div></div></div>');
     $$('[data-act]').forEach(function (b) { b.onclick = function () { actionModal(b.dataset.act); }; });
     $$('[data-retire]').forEach(function (b) { b.onclick = function () { retireModal(b.dataset.retire); }; });
@@ -831,6 +873,31 @@
       function (rid) { return send(rid, { texto: need(val('m-tx'), 'Escribe la nota.') }).then(function () { return 'Nota agregada'; }); });
     if (acc === 'cerrar') return modal('Cerrar incidencia', '<p class="muted">Cierra la incidencia cuando el problema quedó resuelto. La nota queda en la línea de tiempo.</p>' + textArea('m-tx', 'Nota de cierre', 'Cómo se resolvió.', true), 'Cerrar incidencia', false,
       function (rid) { return send(rid, { texto: need(val('m-tx'), 'Escribe la nota de cierre.') }).then(function () { return 'Incidencia cerrada'; }); });
+    if (acc === 'enlace') return modal('Enviar enlace nuevo', '<p class="muted">Los enlaces anteriores de este folio dejan de funcionar y el concesionario recibe uno nuevo por correo en los próximos minutos. Úsalo si se perdió el correo o si el enlace llegó a quien no debía.</p>', 'Enviar enlace nuevo', false,
+      function (rid) { return send(rid, {}).then(function () { return 'Enlace nuevo en camino'; }); });
+    if (acc === 'prorroga') {
+      var pc = d.compromisos.filter(function (c) { return c.estado === 'Pendiente'; })[0] || {};
+      return modal('Resolver prórroga', '<div class="summary" style="grid-template-columns:1fr 1fr"><div><span>Fecha vigente</span><b>' + esc(fmtDay(d.fecha_compromiso)) + '</b></div><div><span>Nueva fecha que pide</span><b>' + esc(fmtDay(pc.fecha)) + '</b></div></div>' +
+        '<div class="field"><span class="lbl">Motivo del concesionario</span><p class="pre">' + esc(pc.motivo) + '</p></div>' +
+        '<div class="field"><span class="lbl">Decisión<span class="req">*</span></span><div class="seg"><label><input type="radio" name="m-dec" value="aprobar"><span>Aprobar</span></label><label><input type="radio" name="m-dec" value="rechazar"><span>Rechazar</span></label></div></div>' +
+        textArea('m-tx', 'Comentario', 'Obligatorio si se rechaza; el concesionario lo verá.') + '<p class="muted" style="font-size:12.5px;margin:0">La fecha original no se borra: queda en el historial y el cumplimiento se mide contra ella.</p>', 'Guardar decisión', false,
+        function (rid) {
+          var dec = (document.querySelector('[name="m-dec"]:checked') || {}).value;
+          if (!dec) throw { code: 'VALIDATION', message: 'Elige aprobar o rechazar.' };
+          return send(rid, { decision: dec, texto: dec === 'rechazar' ? need(val('m-tx'), 'Escribe el motivo del rechazo.') : val('m-tx') }).then(function () { return dec === 'aprobar' ? 'Prórroga aprobada' : 'Prórroga rechazada'; });
+        });
+    }
+    if (acc === 'validar') {
+      var sol = d.respuestas.filter(function (x) { return x.tipo === 'solucion'; }).pop() || {};
+      return modal('Validar solución', '<div class="field"><span class="lbl">Lo que reportó el concesionario · ' + esc(fmtDate(sol.fecha)) + '</span><p class="pre">' + esc(sol.texto) + '</p></div>' +
+        '<div class="field"><span class="lbl">¿Se verificó en el comedor?<span class="req">*</span></span><div class="seg"><label><input type="radio" name="m-dec" value="aceptar"><span>Sí, cerrar el folio</span></label><label><input type="radio" name="m-dec" value="rechazar"><span>No, regresarla</span></label></div></div>' +
+        textArea('m-tx', 'Comentario', 'Obligatorio si no se acepta; el concesionario lo verá.'), 'Guardar', false,
+        function (rid) {
+          var dec = (document.querySelector('[name="m-dec"]:checked') || {}).value;
+          if (!dec) throw { code: 'VALIDATION', message: 'Indica si se acepta la solución.' };
+          return send(rid, { decision: dec, texto: dec === 'rechazar' ? need(val('m-tx'), 'Explica por qué no se acepta.') : val('m-tx') }).then(function () { return dec === 'aceptar' ? 'Solución validada; folio cerrado' : 'Solución regresada al concesionario'; });
+        });
+    }
     if (acc === 'cancelar') return modal('Cancelar registro', '<div class="note warn">' + I('triangle-alert', 18) + '<div><b>Solo para registros hechos por error</b>El folio desaparecerá de Seguimiento y de los indicadores. Por dentro queda constancia de quién lo canceló, cuándo y por qué.</div></div>' +
       textArea('m-tx', 'Motivo', 'Por ejemplo: se registró dos veces.', true), 'Cancelar registro', true,
       function (rid) { return send(rid, { texto: need(val('m-tx'), 'Escribe el motivo de la cancelación.') }).then(function () { location.hash = 'seguimiento'; toast('Registro cancelado'); return null; }); });
@@ -886,13 +953,14 @@
   // Configuración
   function viewConfig() {
     var isAdm = S.me.permisos.indexOf('*') >= 0;
-    var tabs = [['usuarios', 'Usuarios', isAdm], ['plantas', 'Plantas y servicios', true], ['plantilla', 'Plantilla', true], ['bitacora', 'Bitácora', isAdm]].filter(function (t) { return t[2]; });
+    var tabs = [['usuarios', 'Usuarios', isAdm], ['contactos', 'Contactos', isAdm], ['parametros', 'Parámetros', isAdm], ['correos', 'Correos', isAdm],
+      ['plantas', 'Plantas y servicios', true], ['plantilla', 'Plantilla', true], ['bitacora', 'Bitácora', isAdm]].filter(function (t) { return t[2]; });
     if (!tabs.some(function (t) { return t[0] === S.tab; })) S.tab = tabs[0][0];
-    view(head('Configuración', 'Usuarios, plantas, plantilla del proveedor y bitácora') +
+    view(head('Configuración', 'Usuarios, contactos del concesionario, parámetros, plantas, plantilla y bitácora') +
       '<div class="tabs" role="tablist">' + tabs.map(function (t) { return '<button class="' + (S.tab === t[0] ? 'on' : '') + '" data-tab="' + t[0] + '">' + t[1] + '</button>'; }).join('') +
       '</div><div class="card" id="cfg" style="display:flex;flex-direction:column;gap:12px"><div class="loading">Cargando…</div></div>');
     $$('[data-tab]').forEach(function (b) { b.onclick = function () { S.tab = b.dataset.tab; viewConfig(); }; });
-    ({ usuarios: cfgUsers, plantas: cfgPlants, plantilla: cfgStaff, bitacora: cfgLog })[S.tab]();
+    ({ usuarios: cfgUsers, contactos: cfgContacts, parametros: cfgParams, correos: cfgMail, plantas: cfgPlants, plantilla: cfgStaff, bitacora: cfgLog })[S.tab]();
   }
   function tbl(h, rows) {
     return '<div class="tablewrap"><table style="min-width:520px"><thead><tr>' + h.map(function (x) { return '<th>' + x + '</th>'; }).join('') + '</tr></thead><tbody>' +
@@ -914,13 +982,16 @@
           return '<option value="' + r[0] + '"' + (e.rol === r[0] ? ' selected' : '') + '>' + r[1] + '</option>'; }).join('') + '</select></div>' +
         '<div class="field"><span class="lbl">Plantas</span><div class="row">' + allPlants.map(function (p) {
           return '<label class="row" style="gap:6px"><input type="checkbox" class="u-pl" value="' + esc(p.planta_id) + '"' + (e.plantas === '*' || sel.indexOf(p.planta_id) >= 0 ? ' checked' : '') + '>' + esc(p.nombre) + '</label>'; }).join('') +
-        '</div><small class="muted">El administrador ve todas.</small></div>' +
+        '</div><small class="muted">El administrador ve todas. Las enfermeras que se cubren entre plantas llevan todas marcadas.</small></div>' +
+        '<div class="field"><label for="u-pb">Planta base</label><select id="u-pb"><option value="">Ninguna</option>' + allPlants.map(function (p) {
+          return '<option value="' + esc(p.planta_id) + '"' + (e.planta_base === p.planta_id ? ' selected' : '') + '>' + esc(p.nombre) + '</option>'; }).join('') +
+        '</select><small class="muted">Solo para avisos: recibe el resumen diario de esa planta. No limita lo que puede ver.</small></div>' +
         (e.usuario_id ? '<div class="field"><label for="u-ac">Estado</label><select id="u-ac"><option value="SI"' + (e.activo !== 'NO' ? ' selected' : '') + '>Activo</option><option value="NO"' + (e.activo === 'NO' ? ' selected' : '') + '>Inactivo (cierra sus sesiones)</option></select></div>' : '') +
         '<div class="field wide"><p id="u-err" class="err" role="alert" style="margin:0"></p><div class="row"><button class="btn pri" type="submit" id="u-save">' + (e.usuario_id ? 'Guardar cambios' : 'Dar de alta') + '</button>' +
         (e.usuario_id ? '<button class="btn" type="button" id="u-cancel">Cancelar</button>' : '') + '</div></div></form>' +
-        tbl(['Correo', 'Nombre', 'Rol', 'Plantas', 'Estado', ''], users.map(function (u) {
+        tbl(['Correo', 'Nombre', 'Rol', 'Plantas', 'Planta base', 'Estado', ''], users.map(function (u) {
           return [esc(u.correo), esc(u.nombre), { adm: 'Administrador', enf: 'Enfermería', ser: 'Servicios' }[u.rol] || esc(u.rol),
-            u.plantas === '*' ? 'Todas' : esc(String(u.plantas).split(',').map(plantName).join(', ')),
+            u.plantas === '*' ? 'Todas' : esc(String(u.plantas).split(',').map(plantName).join(', ')), u.planta_base ? esc(plantName(u.planta_base)) : '<span class="muted">—</span>',
             u.activo === 'SI' ? '<span class="pill p-cer">Activo</span>' : '<span class="pill p-neu">Inactivo</span>',
             '<button class="btn sm" data-edit="' + esc(u.usuario_id) + '">Editar</button>'];
         }));
@@ -938,13 +1009,77 @@
     FH.call('admin.users.save', {
       usuario_id: e.usuario_id, version: e.version, correo: $('#u-co').value, nombre: $('#u-no').value, rol: $('#u-ro').value,
       plantas: $$('.u-pl').filter(function (x) { return x.checked; }).map(function (x) { return x.value; }).join(','),
-      activo: $('#u-ac') ? $('#u-ac').value : 'SI'
+      planta_base: $('#u-pb').value, activo: $('#u-ac') ? $('#u-ac').value : 'SI'
     }, { write: true, requestId: pendingSave }).then(function () {
       pendingSave = null; toast(e.usuario_id ? 'Usuario actualizado' : 'Usuario dado de alta'); S.editing = null; cfgUsers();
     }).catch(function (err) {
       if (err.code !== 'NETWORK') pendingSave = null;
       $('#u-err').textContent = err.message; btn.disabled = false;
     });
+  }
+  var CTIPO = { concesionario: 'Comedor (concesionario)', coordinador: 'Coordinador del concesionario', servicios: 'Servicios (resumen diario)' };
+  function cfgContacts() {
+    FH.call('admin.contacts.list').then(function (rows) {
+      S.contacts = rows;
+      var e = S.cEdit || { tipo: 'concesionario', planta_id: '' };
+      var plOpts = '<option value="*"' + (e.planta_id === '*' ? ' selected' : '') + '>Todas</option>' + S.cat.plantas.map(function (p) { return '<option value="' + esc(p.planta_id) + '"' + (e.planta_id === p.planta_id ? ' selected' : '') + '>' + esc(p.nombre) + '</option>'; }).join('');
+      $('#cfg').innerHTML = '<h2>' + (e.contacto_id ? 'Editar contacto' : 'Agregar contacto') + '</h2>' +
+        '<p class="muted" style="font-size:13px;margin:0">El comedor recibe el aviso de cada incidencia con su enlace. El coordinador recibe copia de los recordatorios por falta de respuesta y un aviso cuando el comedor responde. Servicios recibe el resumen diario de las 8:00.</p>' +
+        '<form id="cf" class="form" novalidate><div class="field"><label for="c-ti">Tipo</label><select id="c-ti">' + Object.keys(CTIPO).map(function (k) { return '<option value="' + k + '"' + (e.tipo === k ? ' selected' : '') + '>' + CTIPO[k] + '</option>'; }).join('') + '</select></div>' +
+        '<div class="field"><label for="c-pl">Planta</label><select id="c-pl"><option value="">Elige</option>' + plOpts + '</select></div>' +
+        '<div class="field"><label for="c-co">Correo</label><input id="c-co" type="text" autocomplete="off" value="' + esc(e.correo || '') + '"></div>' +
+        '<div class="field"><label for="c-no">Nombre o puesto</label><input id="c-no" type="text" value="' + esc(e.nombre || '') + '"></div>' +
+        (e.contacto_id ? '<div class="field"><label for="c-ac">Estado</label><select id="c-ac"><option value="SI"' + (e.activo !== 'NO' ? ' selected' : '') + '>Activo</option><option value="NO"' + (e.activo === 'NO' ? ' selected' : '') + '>Inactivo (deja de recibir)</option></select></div>' : '') +
+        '<div class="field wide"><p id="c-err" class="err" role="alert" style="margin:0"></p><div class="row"><button class="btn pri" type="submit" id="c-save">' + (e.contacto_id ? 'Guardar cambios' : 'Agregar') + '</button>' +
+        (e.contacto_id ? '<button class="btn" type="button" id="c-cancel">Cancelar</button>' : '') + '</div></div></form>' +
+        tbl(['Tipo', 'Planta', 'Correo', 'Nombre', 'Estado', ''], rows.map(function (c) {
+          return [esc(CTIPO[c.tipo] || c.tipo), c.planta_id === '*' ? 'Todas' : esc(plantName(c.planta_id)), esc(c.correo), esc(c.nombre),
+            c.activo === 'NO' ? '<span class="pill p-neu">Inactivo</span>' : '<span class="pill p-cer">Activo</span>', '<button class="btn sm" data-cedit="' + esc(c.contacto_id) + '">Editar</button>'];
+        }));
+      var rid = FH.uuid();
+      $('#cf').onsubmit = function (ev) {
+        ev.preventDefault(); $('#c-save').disabled = true;
+        FH.call('admin.contacts.save', { contacto_id: e.contacto_id, version: e.version, tipo: $('#c-ti').value, planta_id: $('#c-pl').value, correo: $('#c-co').value, nombre: $('#c-no').value, activo: $('#c-ac') ? $('#c-ac').value : 'SI' }, { write: true, requestId: rid })
+          .then(function () { toast(e.contacto_id ? 'Contacto actualizado' : 'Contacto agregado'); S.cEdit = null; cfgContacts(); })
+          .catch(function (err) { if (err.code !== 'NETWORK') rid = FH.uuid(); $('#c-err').textContent = err.message; $('#c-save').disabled = false; });
+      };
+      var cc = $('#c-cancel'); if (cc) cc.onclick = function () { S.cEdit = null; cfgContacts(); };
+      $$('[data-cedit]').forEach(function (b) { b.onclick = function () { S.cEdit = S.contacts.filter(function (c) { return c.contacto_id === b.dataset.cedit; })[0]; cfgContacts(); }; });
+    }).catch(cfgError);
+  }
+  var PNAME = { plazo_respuesta_horas: 'Plazo de primera respuesta (horas)', enlace_dias_tras_cierre: 'Días que el enlace sigue abierto tras el cierre', roles_validan: 'Quién aprueba prórrogas, valida y cierra' };
+  function cfgParams() {
+    FH.call('admin.params.list').then(function (rows) {
+      $('#cfg').innerHTML = '<h2>Parámetros del seguimiento</h2>' + rows.map(function (p) {
+        var ctl = p.clave === 'roles_validan'
+          ? '<select id="p-' + p.clave + '">' + [['enf,ser', 'Enfermería y Servicios'], ['enf', 'Solo Enfermería'], ['ser', 'Solo Servicios']].map(function (o) { return '<option value="' + o[0] + '"' + (p.valor === o[0] || (p.valor === 'ser,enf' && o[0] === 'enf,ser') ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') + '</select>'
+          : '<input id="p-' + p.clave + '" type="number" min="1" step="1" inputmode="numeric" value="' + esc(p.valor) + '">';
+        return '<form class="form" data-param="' + p.clave + '" novalidate><div class="field"><label for="p-' + p.clave + '">' + esc(PNAME[p.clave] || p.clave) + '</label>' + ctl + '<small class="muted">' + esc(p.descripcion) + '</small></div>' +
+          '<div class="field" style="align-self:end"><button class="btn" type="submit">Guardar</button><p class="err" role="alert" style="margin:0"></p></div></form>';
+      }).join('') + '<p class="muted" style="font-size:13px;margin:0">El administrador siempre puede hacer todas las acciones. Los cambios aplican de inmediato y quedan en la bitácora.</p>';
+      $$('[data-param]').forEach(function (f) {
+        f.onsubmit = function (ev) {
+          ev.preventDefault();
+          var k = f.dataset.param, btn = f.querySelector('button'), er = f.querySelector('.err'); btn.disabled = true; er.textContent = '';
+          FH.call('admin.params.save', { clave: k, valor: $('#p-' + k).value }, { write: true })
+            .then(function () { toast('Parámetro guardado'); btn.disabled = false; return loadCatalog(); })
+            .catch(function (err) { er.textContent = err.message; btn.disabled = false; });
+        };
+      });
+    }).catch(cfgError);
+  }
+  var NEST = { Pendiente: 'p-sol', Enviada: 'p-cer', Error: 'p-ven', Omitida: 'p-neu' };
+  function cfgMail() {
+    FH.call('admin.notif.list').then(function (d) {
+      var pend = d.rows.filter(function (r) { return r.estado === 'Pendiente'; });
+      $('#cfg').innerHTML = '<div class="summary"><div><span>Correos disponibles hoy</span><b>' + esc(d.cuota) + '</b></div><div><span>Pendientes de enviar</span><b>' + pend.length + '</b></div></div>' +
+        (pend.some(function (r) { return r.error; }) ? '<div class="note warn">' + I('triangle-alert', 18) + '<div><b>Hay avisos detenidos</b>' + esc(pend.filter(function (r) { return r.error; })[0].error) + '</div></div>' : '') +
+        '<p class="muted" style="font-size:13px;margin:0">Los avisos se envían cada 15 minutos. Si se acaba la cuota del día, salen al día siguiente.</p>' +
+        tbl(['Fecha', 'Aviso', 'Folio', 'Para', 'Estado'], d.rows.map(function (r) {
+          return [esc(fmtDate(r.fecha)), esc(AVISO[r.plantilla] || (r.plantilla === 'resumen' ? 'Resumen diario' : r.plantilla)), r.plantilla === 'resumen' ? '—' : '<a href="#seguimiento/' + encodeURIComponent(r.folio) + '">' + esc(r.folio) + '</a>',
+            esc(r.destinatarios || '—'), '<span class="pill ' + (NEST[r.estado] || 'p-neu') + '">' + esc(r.estado) + '</span>' + (r.error && r.estado !== 'Enviada' ? '<br><small class="muted">' + esc(r.error) + '</small>' : '')];
+        }));
+    }).catch(cfgError);
   }
   function cfgPlants() {
     $('#cfg').innerHTML = S.cat.plantas.map(function (p) {

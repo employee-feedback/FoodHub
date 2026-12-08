@@ -54,6 +54,8 @@ const props = {};
 const cache = {};
 const mails = [];   // correos enviados
 const mailQuota = { n: 100 };
+const triggers = [];
+const mailFail = { on: false };
 const ctx = {
   Date: FakeDate, JSON, Math, console: { log() {}, error() {} }, String, Number, Object, Array, RegExp, Error,
   SpreadsheetApp: { create: makeBook, openById: id => books[id] },
@@ -85,13 +87,15 @@ const ctx = {
   },
   MailApp: {
     getRemainingDailyQuota: () => mailQuota.n,
-    sendEmail: o => { mailQuota.n--; mails.push(o); }
+    sendEmail: o => { if (mailFail.on) throw new Error('Servicio de correo no disponible'); mailQuota.n -= o.to.split(',').length + (o.cc ? o.cc.split(',').length : 0); mails.push(o); }
   },
+  ScriptApp: { getProjectTriggers: () => triggers.map(h => ({ getHandlerFunction: () => h })),
+    newTrigger: h => { const b = { timeBased: () => b, everyMinutes: () => b, atHour: () => b, everyDays: () => b, inTimezone: () => b, create: () => { triggers.push(h); } }; return b; } },
   ContentService: { MimeType: { JSON: 'json' }, createTextOutput: s => ({ content: s, setMimeType() { return this; } }) }
 };
 vm.createContext(ctx);
 const dir = path.join(__dirname, '..', '..', 'backend');
-for (const f of ['Config.gs', 'Schema.gs', 'Db.gs', 'Auth.gs', 'Bitacora.gs', 'Incidencias.gs', 'Evidencias.gs', 'Api.gs', 'Setup.gs', 'Seed.gs']) {
+for (const f of ['Config.gs', 'Schema.gs', 'Db.gs', 'Auth.gs', 'Bitacora.gs', 'Incidencias.gs', 'Evidencias.gs', 'Proveedor.gs', 'Notificaciones.gs', 'Api.gs', 'Setup.gs', 'Seed.gs']) {
   vm.runInContext(fs.readFileSync(path.join(dir, f), 'utf8'), ctx, { filename: f });
 }
 
@@ -105,4 +109,4 @@ function post(body) {
   vm.runInContext('DB_CACHE_ = {main: DB_CACHE_.main, log: DB_CACHE_.log}', ctx);
   return ctx.doPost({ postData: { contents: typeof body === 'string' ? body : JSON.stringify(body) } }).content;
 }
-module.exports = { ctx, vm, books, props, drive, folders, cache, mails, mailQuota, codeFor, post, advance: ms => { clockOffset += ms; } };
+module.exports = { triggers, mailFail, ctx, vm, books, props, drive, folders, cache, mails, mailQuota, codeFor, post, advance: ms => { clockOffset += ms; } };

@@ -31,6 +31,11 @@ function sniffMime_(bytes) {
 function apiEvidAdd_(user, p) {
   var inc = incFind_(user, p.folio);
   if (!incAllowed_(user, inc).evidencia) throw new AppError('FORBIDDEN', 'No puedes agregar evidencia a este folio.', 403);
+  return saveEvidence_(inc, p, user.correo, !!p.interna);
+}
+
+/** Guarda un archivo en la carpeta privada. actor: correo del usuario o 'concesionario'. */
+function saveEvidence_(inc, p, actor, interna) {
   var data = String(p.data || '');
   if (!data) throw new AppError('VALIDATION', 'Falta el archivo.');
   if (data.length > Math.ceil(EVID.MAX_BYTES / 3) * 4 + 8) throw new AppError('VALIDATION', 'El archivo pasa de 5 MB.');
@@ -47,10 +52,10 @@ function apiEvidAdd_(user, p) {
   var file = evidFolder_().createFile(Utilities.newBlob(bytes, mime, inc.folio + '_' + id + '.' + EVID.TIPOS[mime]));
   insert_('TRX_Evidencias', {
     evidencia_id: id, entidad: 'incidencia', entidad_id: inc.folio, archivo_id: file.getId(), nombre: nombre,
-    tipo: mime, bytes: bytes.length, visible_proveedor: p.interna ? 'NO' : 'SI', retirada: 'NO'
-  }, user.correo);
-  history_(inc.folio, user.correo, 'evidencia', nombre, '', p.interna ? 'interna' : 'visible para el concesionario');
-  logEvent_(user.correo, 'evidencia.subir', 'incidencia', inc.folio, null, { evidencia_id: id, bytes: bytes.length, tipo: mime });
+    tipo: mime, bytes: bytes.length, visible_proveedor: interna ? 'NO' : 'SI', retirada: 'NO'
+  }, actor);
+  history_(inc.folio, actor, 'evidencia', nombre, '', actor === 'concesionario' ? 'del concesionario' : interna ? 'interna' : 'visible para el concesionario');
+  logEvent_(actor, 'evidencia.subir', 'incidencia', inc.folio, null, { evidencia_id: id, bytes: bytes.length, tipo: mime });
   return { evidencia_id: id };
 }
 
@@ -72,7 +77,7 @@ function apiEvidGet_(user, p) {
 function apiEvidRetire_(user, p) {
   var f = evidFind_(user, p.evidencia_id);
   if (f.e.retirada === 'SI') throw new AppError('VALIDATION', 'Ese archivo ya estaba retirado.');
-  if (f.e.creado_por !== user.correo && !hasPerm_(user, 'incidencia.cerrar')) throw new AppError('FORBIDDEN', 'Solo quien subió el archivo, Servicios o el administrador pueden retirarlo.', 403);
+  if (f.e.creado_por !== user.correo && !hasPerm_(user, 'incidencia.cerrar')) throw new AppError('FORBIDDEN', 'Solo quien subió el archivo o quien valida y cierra incidencias puede retirarlo.', 403);
   var motivo = cleanText_(p.motivo, 500);
   if (!motivo) throw new AppError('VALIDATION', 'Escribe el motivo para retirar el archivo.');
   update_('TRX_Evidencias', f.e.evidencia_id, { retirada: 'SI', motivo_retiro: motivo }, user.correo);

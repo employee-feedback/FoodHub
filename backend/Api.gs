@@ -28,7 +28,17 @@ var ROUTES = {
   'inc.action':        ['incidencia.ver', apiIncAction_, true],      // cada acción revisa su propio permiso
   'inc.evidence.add':  ['evidencia.subir', apiEvidAdd_, true],
   'inc.evidence.get':  ['incidencia.ver', apiEvidGet_, false],
-  'inc.evidence.retire': ['incidencia.ver', apiEvidRetire_, true]
+  'inc.evidence.retire': ['incidencia.ver', apiEvidRetire_, true],
+  'admin.contacts.list': ['usuarios.administrar', apiContactsList_, false],
+  'admin.contacts.save': ['usuarios.administrar', apiContactsSave_, true],
+  'admin.params.list': ['usuarios.administrar', apiParamsList_, false],
+  'admin.params.save': ['usuarios.administrar', apiParamsSave_, true],
+  'admin.notif.list':  ['usuarios.administrar', apiNotifList_, false],
+  // Concesionario: sin sesión; el enlace del folio (token) se valida en cada acción.
+  'prov.get':          [null, apiProvGet_, false],
+  'prov.action':       [null, apiProvAction_, false],      // idempotente por dentro
+  'prov.evidence.add': [null, apiProvEvidAdd_, false],
+  'prov.evidence.get': [null, apiProvEvidGet_, false]
 };
 
 function doGet() {
@@ -115,7 +125,8 @@ function apiCatalog_(user) {
     auditoriaPuntos: cachedAll_('AUD_Puntos').filter(active).map(strip_),
     indicadores: cachedAll_('IND_Indicadores').filter(active).map(strip_),
     campos: TIPO_CAMPOS,
-    comensalesObligatorios: COMENSALES_OBLIGATORIOS
+    comensalesObligatorios: COMENSALES_OBLIGATORIOS,
+    rolesValidan: paramList_('roles_validan')
   };
 }
 
@@ -127,7 +138,7 @@ function strip_(r) {
 
 function apiUsersList_() {
   return all_('SYS_Usuarios').map(function (u) {
-    return { usuario_id: u.usuario_id, correo: u.correo, nombre: u.nombre, rol: u.rol, plantas: u.plantas, activo: u.activo, version: Number(u.version) };
+    return { usuario_id: u.usuario_id, correo: u.correo, nombre: u.nombre, rol: u.rol, plantas: u.plantas, planta_base: u.planta_base, activo: u.activo, version: Number(u.version) };
   });
 }
 
@@ -143,6 +154,9 @@ function apiUsersSave_(admin, p) {
     plantas = plantas.indexOf('*') >= 0 ? '*' : plantas.join(',');
   }
   var activo = p.activo === 'NO' ? 'NO' : 'SI';
+  var base = String(p.planta_base || '');
+  if (base && validPlants.indexOf(base) < 0) throw new AppError('VALIDATION', 'Planta base desconocida.');
+  if (base && plantas !== '*' && plantas.split(',').indexOf(base) < 0) throw new AppError('VALIDATION', 'La planta base debe estar entre sus plantas.');
   var nombre = String(p.nombre || '').trim().slice(0, 120);
   var existing = findBy_('SYS_Usuarios', 'correo', correo);
 
@@ -151,13 +165,13 @@ function apiUsersSave_(admin, p) {
     if (p.usuario_id === admin.usuario_id && (activo === 'NO' || p.rol !== 'adm')) {
       throw new AppError('VALIDATION', 'No puedes quitarte a ti mismo el rol de administrador ni desactivarte.');
     }
-    var res = update_('SYS_Usuarios', p.usuario_id, { correo: correo, nombre: nombre, rol: p.rol, plantas: plantas, activo: activo }, admin.correo, p.version);
+    var res = update_('SYS_Usuarios', p.usuario_id, { correo: correo, nombre: nombre, rol: p.rol, plantas: plantas, planta_base: base, activo: activo }, admin.correo, p.version);
     if (activo === 'NO') revokeUserSessions_(p.usuario_id);
     logEvent_(admin.correo, 'usuario.actualizar', 'usuario', p.usuario_id, res.before, strip_(res.after));
     return { usuario_id: p.usuario_id, version: Number(res.after.version) };
   }
   if (existing) throw new AppError('VALIDATION', 'Ese correo ya está dado de alta.');
-  var u = insert_('SYS_Usuarios', { usuario_id: uid_('USR'), correo: correo, nombre: nombre, rol: p.rol, plantas: plantas, activo: activo }, admin.correo);
+  var u = insert_('SYS_Usuarios', { usuario_id: uid_('USR'), correo: correo, nombre: nombre, rol: p.rol, plantas: plantas, planta_base: base, activo: activo }, admin.correo);
   logEvent_(admin.correo, 'usuario.crear', 'usuario', u.usuario_id, null, strip_(u));
   return { usuario_id: u.usuario_id, version: 1 };
 }

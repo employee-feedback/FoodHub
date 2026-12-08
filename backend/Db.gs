@@ -112,6 +112,20 @@ function update_(name, id, patch, actor, expectedVersion) {
   return { before: before, after: cur };
 }
 
+/**
+ * Actualiza campos técnicos (marcas de envío, uso de enlaces) sin cambiar la versión del registro,
+ * para no provocar conflictos a quien tiene el folio abierto.
+ */
+function updateQuiet_(name, id, patch) {
+  var t = table_(name);
+  var cur = findBy_(name, t.headers[0], id);
+  if (!cur) return null;
+  Object.keys(patch).forEach(function (k) { cur[k] = patch[k]; });
+  t.sheet.getRange(cur._row, 1, 1, t.headers.length).setValues([rowFrom_(t, cur)]);
+  invalidate_(name);
+  return cur;
+}
+
 /** Ejecuta fn con el bloqueo del script, para escrituras que no deben cruzarse. */
 function withLock_(fn) {
   var lock = LockService.getScriptLock();

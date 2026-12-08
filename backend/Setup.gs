@@ -40,6 +40,8 @@ function setup() {
     report.push('Carpeta de evidencias creada: ' + folder.getUrl());
   }
 
+  installTriggers_(report);
+
   var admin = (props.getProperty('ADMIN_EMAIL') || '').trim().toLowerCase();
   if (admin && !findBy_('SYS_Usuarios', 'correo', admin)) {
     insert_('SYS_Usuarios', { usuario_id: uid_('USR'), correo: admin, nombre: 'Administrador', rol: 'adm', plantas: '*', activo: 'SI' }, 'setup');

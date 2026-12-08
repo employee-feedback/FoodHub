@@ -10,20 +10,23 @@ var STD = ['creado_en', 'creado_por', 'actualizado_en', 'actualizado_por', 'vers
 
 var SCHEMA = {
   // ---- Sistema ----
-  SYS_Usuarios:      ['usuario_id', 'correo', 'nombre', 'rol', 'plantas'],
+  SYS_Usuarios:      ['usuario_id', 'correo', 'nombre', 'rol', 'plantas', 'planta_base'],
   SYS_Sesiones:      ['sesion_id', 'usuario_id', 'token_hash', 'recordar', 'emitida', 'vence', 'ultimo_uso', 'revocada', 'dispositivo'],
   SYS_Idempotencia:  ['request_id', 'accion', 'usuario_id', 'resultado', 'expira'],
   SYS_Contadores:    ['contador_id', 'valor'],
-  SYS_Notificaciones:['notificacion_id', 'clave', 'plantilla', 'destinatarios', 'entidad', 'entidad_id', 'programada', 'enviada', 'estado', 'error'],
+  SYS_Notificaciones:['notificacion_id', 'clave', 'plantilla', 'destinatarios', 'entidad', 'entidad_id', 'programada', 'enviada', 'estado', 'error', 'intentos', 'datos'],
+  CFG_Contactos:     ['contacto_id', 'tipo', 'planta_id', 'correo', 'nombre'],
+  CFG_Parametros:    ['clave', 'valor', 'descripcion'],
   SYS_SyncEncuesta:  ['sync_id', 'inicio', 'fin', 'leidas', 'nuevas', 'actualizadas', 'faltantes', 'estado', 'error'],
 
   // ---- Transacciones ----
   TRX_Incidencias:         ['folio', 'planta_id', 'servicio_id', 'tipo_id', 'categoria_id', 'reporta_usuario_id', 'detectada', 'registrada', 'notificada', 'primera_respuesta', 'solucion_reportada', 'solucion_verificada', 'cerrada', 'estado', 'critica', 'comensales_afectados', 'descripcion', 'datos', 'auditoria_respuesta_id',
-                            'dia_operativo', 'turno', 'tipo_original', 'cerrada_por', 'nota_cierre', 'cancelada', 'cancelada_por', 'motivo_cancelacion'],
+                            'dia_operativo', 'turno', 'tipo_original', 'cerrada_por', 'nota_cierre', 'cancelada', 'cancelada_por', 'motivo_cancelacion',
+                            'fecha_compromiso', 'recordatorio_respuesta', 'recordatorio_compromiso'],
   TRX_HistorialIncidencia: ['historial_id', 'folio', 'fecha', 'actor', 'accion', 'campo', 'antes', 'despues'],
   TRX_EventosAfectacion:   ['evento_id', 'folio', 'inicio', 'fin', 'puesto_id', 'faltantes', 'comensales_afectados'],
-  TRX_RespuestasProveedor: ['respuesta_id', 'folio', 'fecha', 'tipo', 'causa', 'accion', 'responsable', 'texto'],
-  TRX_Compromisos:         ['compromiso_id', 'folio', 'numero', 'fecha_compromiso', 'estado', 'solicitado', 'resuelto_por', 'resuelto_en', 'motivo'],
+  TRX_RespuestasProveedor: ['respuesta_id', 'folio', 'fecha', 'tipo', 'causa', 'accion', 'responsable', 'texto', 'autor', 'datos'],
+  TRX_Compromisos:         ['compromiso_id', 'folio', 'numero', 'fecha_compromiso', 'estado', 'solicitado', 'resuelto_por', 'resuelto_en', 'motivo', 'nota_resolucion'],
   TRX_TokensAcceso:        ['token_id', 'folio', 'token_hash', 'emitido', 'vence', 'revocado', 'usos', 'ultimo_uso'],
   TRX_Evidencias:          ['evidencia_id', 'entidad', 'entidad_id', 'archivo_id', 'nombre', 'tipo', 'bytes', 'visible_proveedor', 'retirada', 'motivo_retiro'],
 
@@ -49,7 +52,7 @@ var ROLES = {
   adm: { nombre: 'Administrador', permisos: ['*'] },
   enf: { nombre: 'Enfermería', permisos: [
     'catalogo.ver', 'incidencia.crear', 'incidencia.ver', 'incidencia.afectacion', 'incidencia.nota', 'incidencia.cancelar',
-    'auditoria.realizar', 'evidencia.subir', 'solucion.verificar', 'evaluacion.ver', 'reporte.ver'] },
+    'enlace.revocar', 'auditoria.realizar', 'evidencia.subir', 'solucion.verificar', 'evaluacion.ver', 'reporte.ver'] },
   ser: { nombre: 'Servicios', permisos: [
     'catalogo.ver', 'incidencia.crear', 'incidencia.ver', 'incidencia.afectacion', 'incidencia.nota', 'incidencia.cancelar',
     'incidencia.reclasificar', 'incidencia.cerrar',
@@ -64,9 +67,16 @@ var SCREENS = [
   ['reportes', 'reporte.ver'], ['configuracion', 'config.responsables']
 ];
 
+/**
+ * Quién aprueba prórrogas, valida soluciones y cierra no está fijo en el código:
+ * lo define el parámetro roles_validan (Configuración → Parámetros). El administrador siempre puede.
+ */
+var PERMISOS_VALIDACION = { 'prorroga.aprobar': 1, 'solucion.validar': 1, 'incidencia.cerrar': 1, 'compromiso.revisar': 1 };
+
 function hasPerm_(user, perm) {
   var r = ROLES[user.rol];
   if (!r) return false;
+  if (PERMISOS_VALIDACION[perm] && user.rol !== 'adm') return paramList_('roles_validan').indexOf(user.rol) >= 0;
   return r.permisos.indexOf('*') >= 0 || r.permisos.indexOf(perm) >= 0;
 }
 
