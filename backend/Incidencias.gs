@@ -369,8 +369,43 @@ function incAllowed_(user, r) {
     afectacion: open && hasPerm_(user, 'incidencia.afectacion'),
     reclasificar: open && hasPerm_(user, 'incidencia.reclasificar'),
     cerrar: open && hasPerm_(user, 'incidencia.cerrar'),
-    cancelar: open && hasPerm_(user, 'incidencia.cancelar')
+    cancelar: open && hasPerm_(user, 'incidencia.cancelar'),
+    // Solo el administrador (permiso '*') y solo sobre folios ya cancelados, p. ej. los de prueba.
+    eliminar: r.estado === INC.CAN && hasPerm_(user, 'incidencia.eliminar')
   };
+}
+
+/**
+ * Eliminación definitiva de un folio cancelado (solo administrador). Borra el folio y todo lo que cuelga
+ * de él (historial, afectación, respuestas del comedor, compromisos, enlaces, avisos y evidencias, cuyas
+ * fotos van a la papelera de Drive). En la bitácora queda quién lo eliminó, cuándo, por qué y una copia
+ * del registro. El número de folio no se reutiliza.
+ */
+function deleteIncident_(r, p, actor, texto) {
+  if (String(p.confirmar || '').trim().toUpperCase() !== r.folio) {
+    throw new AppError('VALIDATION', 'Para confirmar, escribe el folio ' + r.folio + ' exactamente.');
+  }
+  if (!texto) throw new AppError('VALIDATION', 'Escribe el motivo de la eliminación.');
+  var fotos = 0;
+  all_('TRX_Evidencias').forEach(function (e) {
+    if (e.entidad !== 'incidencia' || e.entidad_id !== r.folio || !e.archivo_id) return;
+    try { DriveApp.getFileById(e.archivo_id).setTrashed(true); fotos++; } catch (err) { /* ya no existe */ }
+  });
+  var borrados = {
+    historial: deleteWhere_('TRX_HistorialIncidencia', 'folio', r.folio),
+    afectacion: deleteWhere_('TRX_EventosAfectacion', 'folio', r.folio),
+    respuestas: deleteWhere_('TRX_RespuestasProveedor', 'folio', r.folio),
+    compromisos: deleteWhere_('TRX_Compromisos', 'folio', r.folio),
+    enlaces: deleteWhere_('TRX_TokensAcceso', 'folio', r.folio),
+    avisos: deleteWhere_('SYS_Notificaciones', 'entidad_id', r.folio),
+    evidencias: deleteWhere_('TRX_Evidencias', 'entidad_id', r.folio),
+    fotos_a_papelera: fotos
+  };
+  var copia = {};
+  Object.keys(r).forEach(function (k) { if (k !== '_row') copia[k] = r[k]; });
+  deleteWhere_('TRX_Incidencias', 'folio', r.folio);
+  logEvent_(actor, 'incidencia.eliminar', 'incidencia', r.folio, copia, { motivo: texto, borrados: borrados });
+  return { folio: r.folio, eliminado: true };
 }
 
 /** Cifras de Inicio: solo conteos reales de incidencias no canceladas. */
@@ -534,6 +569,8 @@ function apiIncAction_(user, p) {
     history_(r.folio, actor, 'enlace', '', n ? n + (n === 1 ? ' enlace anterior revocado' : ' enlaces anteriores revocados') : '', 'enlace nuevo en camino');
     res = { before: {}, after: r };
   }
+
+  if (accion === 'eliminar') return deleteIncident_(r, p, actor, texto);
 
   if (accion === 'cerrar' || accion === 'cancelar') {
     if (!texto) throw new AppError('VALIDATION', accion === 'cerrar' ? 'Escribe la nota de cierre.' : 'Escribe el motivo de la cancelación.');

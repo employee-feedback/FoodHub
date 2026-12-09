@@ -128,10 +128,21 @@ function scheduleReminders_() {
         updateQuiet_('TRX_Incidencias', r.folio, { recordatorio_respuesta: nowIso_() });
       }
       if (r.estado === INC.RES && r.fecha_compromiso === manana && r.recordatorio_compromiso !== r.fecha_compromiso) {
-        enqueue_('recordatorio_compromiso', r.folio);
+        // Si la fecha se fijó hoy mismo (respuesta o prórroga de hoy), no se recuerda: el comedor acaba de escribirla.
+        if (!compromiseSetToday_(r)) enqueue_('recordatorio_compromiso', r.folio);
         updateQuiet_('TRX_Incidencias', r.folio, { recordatorio_compromiso: r.fecha_compromiso });
       }
     });
+  });
+}
+
+/** true si la fecha compromiso vigente del folio se registró o aprobó hoy. */
+function compromiseSetToday_(r) {
+  var hoy = nowIso_().slice(0, 10);
+  return compromisos_(r.folio).some(function (c) {
+    if (c.fecha_compromiso !== r.fecha_compromiso) return false;
+    var cuando = c.estado === COMP.APR ? c.resuelto_en : c.estado === COMP.ORI ? c.solicitado : '';
+    return String(cuando).slice(0, 10) === hoy;
   });
 }
 

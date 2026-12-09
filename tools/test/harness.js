@@ -79,7 +79,7 @@ r = call('admin.users.save', { correo: '=HYPERLINK("http://malo")@x.com', nombre
 check('correo con fórmula rechazado por validación', !r.ok);
 r = call('admin.users.save', { correo: 'f@ejemplo.com', nombre: '=IMPORTXML("x")', rol: 'enf', plantas: 'PLT-JUV' }, adm, rid());
 const stored = main.getSheetByName('SYS_Usuarios').data.find(x => x[1] === 'f@ejemplo.com');
-check('nombre con "=" se guarda como texto, no como fórmula', r.ok && stored[2].startsWith("'="), stored);
+check('nombre con "=" se guarda como texto, no como fórmula', r.ok && stored[2] === '=IMPORTXML("x")' && main.getSheetByName('SYS_Usuarios').written.includes('\'=IMPORTXML("x")'), stored);
 
 r = login('enf.juv@ejemplo.com', true);
 const enf = r.data.session;
@@ -173,7 +173,7 @@ check('Enfermería cierra y cancela (parámetro por omisión) pero no reclasific
 const c2 = call('inc.create', Object.assign({}, base, { tipo_id: 'TIP-15', descripcion: 'Queja por el guisado frío', datos: { tema: 'Comida fría' } }), enfJ, rid());
 const c3 = call('inc.create', Object.assign({}, base, { planta_id: 'PLT-BAR', servicio_id: 'SRV-BAR-03', tipo_id: 'TIP-16', descripcion: '=HYPERLINK("http://x")' }), enfJ, rid());
 check('folios consecutivos por planta', c2.data.folio === 'INC-JUV-' + year + '-0002' && c3.data.folio === 'INC-BAR-' + year + '-0001', [c2, c3]);
-check('texto con fórmula se guarda como texto', main.getSheetByName('TRX_Incidencias').data.some(x => x.includes('\'=HYPERLINK("http://x")')));
+check('texto con fórmula se guarda como texto', main.getSheetByName('TRX_Incidencias').written.includes('\'=HYPERLINK("http://x")'));
 r = call('inc.create', Object.assign({}, base, { planta_id: 'PLT-CAN', servicio_id: 'SRV-CAN-02', tipo_id: 'TIP-16' }), enfJ, rid());
 check('no registra en una planta que no tiene asignada', !r.ok && r.error.code === 'FORBIDDEN');
 r = call('inc.create', Object.assign({}, base, { servicio_id: 'SRV-CAN-02', tipo_id: 'TIP-16' }), enfJ, rid());
@@ -434,7 +434,12 @@ m0 = mails.length; runQueue();
 const tok3 = tokenOf(mails.slice(m0).find(m => m.subject.includes(n2)));
 check('enlace nuevo: el anterior deja de servir y el nuevo funciona', r.ok && !pcall('prov.get', { token: tok2 }).ok && pcall('prov.get', { token: tok3 }).ok, r);
 const hoy2 = vm.runInContext('nowIso_()', ctx).slice(0, 10);
-pcall('prov.action', { token: tok3, accion: 'responder', causa: 'Proveedor de pan', accion_correctiva: 'Cambio de proveedor', responsable: 'Chef', fecha_compromiso: vm.runInContext(`addDays_('${hoy2}', 1)`, ctx) }, rid());
+pcall('prov.action', { token: tok3, accion: 'responder', causa: 'Proveedor de pan', accion_correctiva: 'Cambio de proveedor', responsable: 'Chef', fecha_compromiso: vm.runInContext(`addDays_('${hoy2}', 2)`, ctx) }, rid());
+m0 = mails.length; runQueue();
+check('sin recordatorio de compromiso el mismo día de la respuesta', !mails.slice(m0).some(m => m.subject.includes(n2) && /Mañana vence/.test(m.subject)));
+check('detecta que la fecha se fijó hoy', vm.runInContext(`compromiseSetToday_(findBy_('TRX_Incidencias','folio','${n2}'))`, ctx) === true);
+advance(86400e3);
+check('al día siguiente ya no cuenta como fijada hoy', vm.runInContext(`compromiseSetToday_(findBy_('TRX_Incidencias','folio','${n2}'))`, ctx) === false);
 m0 = mails.length; runQueue();
 check('un día antes de la fecha compromiso se manda recordatorio', mails.slice(m0).some(m => m.subject.includes(n2) && /Mañana vence/.test(m.subject)));
 advance(2 * 86400e3);
@@ -485,6 +490,44 @@ check('resumen a la enfermera de esa planta y a Servicios', sums.some(m => m.to 
 check('no manda resumen a quien no tiene pendientes ni planta base', !sums.some(m => m.to === 'enf2@ejemplo.com'));
 advance((6 - dow) * 86400e3);
 check('en fin de semana no hay resumen', !!vm.runInContext('resumenDiario()', ctx).omitido);
+
+console.log('Fechas sin hora');
+{
+  const sh = main.getSheetByName('TRX_Compromisos');
+  check('la fecha compromiso se guarda como texto aaaa-mm-dd', sh.written.some(t => /^'\d{4}-\d{2}-\d{2}$/.test(t)) && sh.data.slice(1).every(x => typeof x[3] === 'string'));
+  const hdr = main.getSheetByName('TRX_Incidencias').data[0];
+  const ci = hdr.indexOf('fecha_compromiso'), row = main.getSheetByName('TRX_Incidencias').data.findIndex((x, i) => i > 0 && x[ci]);
+  main.getSheetByName('TRX_Incidencias').data[row][ci] = new ctx.Date('2026-12-15T00:00:00-06:00');   // como quedaron los registros anteriores
+  vm.runInContext('DB_CACHE_ = {main: DB_CACHE_.main, log: DB_CACHE_.log}', ctx);
+  const fo = main.getSheetByName('TRX_Incidencias').data[row][0];
+  r = call('inc.get', { folio: fo }, admB);
+  check('una fecha que Sheets ya convirtió se lee como aaaa-mm-dd', r.ok && r.data.fecha_compromiso === '2026-12-15', r);
+}
+
+console.log('Eliminar definitivamente');
+const serX = login('ser@ejemplo.com', true).data.session;
+check('Servicios no ve los folios cancelados ni con el filtro', !call('inc.list', { estado: 'Cancelada', canceladas: true }, serX).data.rows.some(x => x.folio === n2));
+r = call('inc.list', { estado: 'Cancelada', canceladas: true }, admB);
+check('el administrador ve los cancelados con el filtro', r.data.rows.some(x => x.folio === n2) && r.data.rows.every(x => x.estado === 'Cancelada'));
+g = call('inc.get', { folio: n2 }, admB).data;
+check('solo el administrador tiene la acción en folios cancelados', g.puede.eliminar === true);
+const abierto = call('inc.list', { estado: 'abiertas' }, admB).data.rows[0];
+check('no se ofrece en folios no cancelados', call('inc.get', { folio: abierto.folio }, admB).data.puede.eliminar === false);
+r = call('inc.action', { folio: abierto.folio, accion: 'eliminar', texto: 'x', confirmar: abierto.folio }, admB, rid());
+check('el servidor rechaza eliminar un folio no cancelado', !r.ok);
+r = call('inc.action', { folio: n2, accion: 'eliminar', texto: 'Folio de prueba', confirmar: 'INC-X' }, admB, rid());
+check('pide escribir el folio para confirmar', !r.ok && /escribe el folio/i.test(r.error.message));
+r = call('inc.action', { folio: n2, accion: 'eliminar', texto: '', confirmar: n2 }, admB, rid());
+check('pide motivo', !r.ok);
+const hasRows = (t, col) => main.getSheetByName(t).data.some(x => x.includes(n2));
+check('antes de eliminar hay historial, respuestas y avisos', hasRows('TRX_HistorialIncidencia') && hasRows('TRX_RespuestasProveedor') && hasRows('SYS_Notificaciones'));
+r = call('inc.action', { folio: n2, accion: 'eliminar', texto: 'Folio de prueba', confirmar: n2.toLowerCase() }, admB, rid());
+check('el administrador elimina el folio cancelado', r.ok && r.data.eliminado, r);
+check('se borran el folio y todo lo relacionado', ['TRX_Incidencias', 'TRX_HistorialIncidencia', 'TRX_EventosAfectacion', 'TRX_RespuestasProveedor', 'TRX_Compromisos', 'TRX_TokensAcceso', 'SYS_Notificaciones', 'TRX_Evidencias'].every(t => !hasRows(t)));
+check('ya no se puede abrir', !call('inc.get', { folio: n2 }, admB).ok);
+check('los demás folios siguen', call('inc.get', { folio: abierto.folio }, admB).ok);
+const lg = books[props.LOG_ID].getSheetByName('SYS_Bitacora').data.find(x => x[3] === 'incidencia.eliminar');
+check('queda en la bitácora con motivo y copia del registro', lg && lg.join('|').includes('Folio de prueba') && lg.join('|').includes(n2));
 
 console.log('Bitácora');
 const logRows = books[props.LOG_ID].getSheetByName('SYS_Bitacora').data;

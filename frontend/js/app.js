@@ -629,7 +629,7 @@
       '<button class="btn" id="s-csv" type="button">' + I('download', 18) + 'Exportar CSV</button></div>') +
       '<div class="card"><div class="filters">' +
       '<div class="field"><label for="s-q">Folio</label><div class="ctl">' + I('search', 18) + '<input id="s-q" type="search" placeholder="Buscar folio" value="' + esc(f.q) + '"></div></div>' +
-      '<div class="field"><label for="s-es">Estado</label><select id="s-es">' + opt('', 'Todos', f.estado) + opt('abiertas', 'Abiertas', f.estado) + ['Registrada', 'Respondida', 'Solución reportada', 'Cerrada'].map(function (e) { return opt(e, e, f.estado); }).join('') + '</select></div>' +
+      '<div class="field"><label for="s-es">Estado</label><select id="s-es">' + opt('', 'Todos', f.estado) + opt('abiertas', 'Abiertas', f.estado) + ['Registrada', 'Respondida', 'Solución reportada', 'Cerrada'].concat(S.me.permisos.indexOf('*') >= 0 ? ['Cancelada'] : []).map(function (e) { return opt(e, e, f.estado); }).join('') + '</select></div>' +
       '<div class="field"><label for="s-al">Requiere atención</label><select id="s-al">' + opt('', 'Sin filtro', f.alerta) + ALERTAS.map(function (a) { return opt(a[0], a[1], f.alerta); }).join('') + '</select></div>' +
       '<div class="field"><label for="s-ca">Categoría</label><select id="s-ca">' + opt('', 'Todas', f.cat) + c.categorias.map(function (k) { return opt(k.categoria_id, k.nombre, f.cat); }).join('') + '</select></div>' +
       '<div class="field"><label for="s-ti">Tipo</label><select id="s-ti">' + opt('', 'Todos', f.tipo) + c.tipos.filter(function (t) { return !f.cat || t.categoria_id === f.cat; }).map(function (t) { return opt(t.tipo_id, t.nombre, f.tipo); }).join('') + '</select></div>' +
@@ -639,7 +639,7 @@
       '</div></div>' +
       '<div class="card"><div class="card-h"><div><h2 id="s-count">Cargando…</h2></div></div><div class="tablewrap" id="s-tbl"><div class="loading">Cargando…</div></div></div>');
     var load = function () {
-      FH.call('inc.list', { planta_id: S.plant || '', estado: f.estado, alerta: f.alerta, categoria_id: f.cat, tipo_id: f.tipo, desde: f.desde, hasta: f.hasta, critica: f.crit }).then(function (d) {
+      FH.call('inc.list', { planta_id: S.plant || '', estado: f.estado, canceladas: f.estado === 'Cancelada', alerta: f.alerta, categoria_id: f.cat, tipo_id: f.tipo, desde: f.desde, hasta: f.hasta, critica: f.crit }).then(function (d) {
         S.segRows = d.rows;
         draw(d);
       }).catch(function (e) { if ($('#s-tbl')) $('#s-tbl').innerHTML = '<p class="err" style="padding:16px">' + esc(e.message) + '</p>'; });
@@ -743,7 +743,8 @@
     var acts = [
       ['validar', 'badge-check', 'Validar solución'], ['prorroga', 'calendar-days', 'Resolver prórroga'],
       ['afectacion', 'refresh-cw', 'Actualizar afectación'], ['nota', 'message-square', 'Agregar nota'], ['reclasificar', 'tags', 'Reclasificar'],
-      ['cerrar', 'circle-check', 'Cerrar incidencia'], ['enlace', 'mail', 'Enviar enlace nuevo'], ['cancelar', 'ban', 'Cancelar registro']
+      ['cerrar', 'circle-check', 'Cerrar incidencia'], ['enlace', 'mail', 'Enviar enlace nuevo'], ['cancelar', 'ban', 'Cancelar registro'],
+      ['eliminar', 'trash-2', 'Eliminar definitivamente']
     ].filter(function (a) { return d.puede[a[0]]; });
     var evs = d.evidencias;
     view('<a href="#seguimiento" class="back">' + I('arrow-left', 16) + 'Seguimiento</a>' +
@@ -773,7 +774,7 @@
       }).join('') + '</ul>' : '<p class="muted" style="font-size:13px">' + (d.puede.evidencia ? 'Agrega fotos JPG o PNG, o documentos PDF.' : '') + '</p>') + '</div>' +
       '</div><div class="col">' +
       (acts.length ? '<div class="card"><div class="card-h"><div><h2>Acciones</h2></div></div><div class="acts">' + acts.map(function (a) {
-        return '<button class="btn' + (a[0] === 'cancelar' ? ' ghost dan' : a[0] === 'validar' || a[0] === 'prorroga' || (a[0] === 'cerrar' && !d.puede.validar) ? ' pri' : '') + '" data-act="' + a[0] + '" type="button">' + I(a[1], 18) + a[2] + '</button>';
+        return '<button class="btn' + (a[0] === 'cancelar' || a[0] === 'eliminar' ? ' ghost dan' : a[0] === 'validar' || a[0] === 'prorroga' || (a[0] === 'cerrar' && !d.puede.validar) ? ' pri' : '') + '" data-act="' + a[0] + '" type="button">' + I(a[1], 18) + a[2] + '</button>';
       }).join('') + '</div></div>' : '') +
       '<div class="card"><div class="card-h"><div><h2>' + I('history', 18) + 'Línea de tiempo</h2></div></div><ol class="tl">' + d.historial.slice().reverse().map(function (h) {
         var what = ACC[h.accion] || h.accion, extra = '';
@@ -901,6 +902,13 @@
     if (acc === 'cancelar') return modal('Cancelar registro', '<div class="note warn">' + I('triangle-alert', 18) + '<div><b>Solo para registros hechos por error</b>El folio desaparecerá de Seguimiento y de los indicadores. Por dentro queda constancia de quién lo canceló, cuándo y por qué.</div></div>' +
       textArea('m-tx', 'Motivo', 'Por ejemplo: se registró dos veces.', true), 'Cancelar registro', true,
       function (rid) { return send(rid, { texto: need(val('m-tx'), 'Escribe el motivo de la cancelación.') }).then(function () { location.hash = 'seguimiento'; toast('Registro cancelado'); return null; }); });
+    if (acc === 'eliminar') return modal('Eliminar definitivamente', '<div class="note warn">' + I('triangle-alert', 18) + '<div><b>Esto no se puede deshacer</b>Se borran el folio, su línea de tiempo, las respuestas del comedor y sus fotos. En la bitácora queda quién lo eliminó, cuándo y por qué. El número de folio no se vuelve a usar.</div></div>' +
+      textArea('m-tx', 'Motivo', 'Por ejemplo: folio de prueba.', true) +
+      '<div class="field"><label for="m-cf">Escribe <b>' + esc(d.folio) + '</b> para confirmar<span class="req">*</span></label><input id="m-cf" autocomplete="off" spellcheck="false"></div>', 'Eliminar definitivamente', true,
+      function (rid) {
+        if (val('m-cf').trim().toUpperCase() !== d.folio) throw { code: 'VALIDATION', message: 'Escribe el folio ' + d.folio + ' exactamente para confirmar.' };
+        return send(rid, { texto: need(val('m-tx'), 'Escribe el motivo de la eliminación.'), confirmar: val('m-cf').trim() }).then(function () { location.hash = 'seguimiento'; toast('Folio eliminado'); return null; });
+      });
     if (acc === 'afectacion') {
       var t7 = d.tipo_id === 'TIP-07';
       var html = t7

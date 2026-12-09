@@ -126,6 +126,19 @@ function updateQuiet_(name, id, patch) {
   return cur;
 }
 
+/**
+ * Borra físicamente las filas donde field === value. Solo para la eliminación definitiva de folios de prueba.
+ * Borra de abajo hacia arriba para que los números de fila no se recorran. Devuelve cuántas borró.
+ */
+function deleteWhere_(name, field, value) {
+  var t = table_(name);
+  var rows = all_(name).filter(function (o) { return String(o[field]) === String(value); });
+  rows.sort(function (a, b) { return b._row - a._row; });
+  rows.forEach(function (o) { t.sheet.deleteRow(o._row); });
+  if (rows.length) invalidate_(name);
+  return rows.length;
+}
+
 /** Ejecuta fn con el bloqueo del script, para escrituras que no deben cruzarse. */
 function withLock_(fn) {
   var lock = LockService.getScriptLock();
@@ -150,12 +163,18 @@ function toCell_(v) {
   if (v instanceof Date) return isoDate_(v);
   if (typeof v === 'object') v = JSON.stringify(v);
   v = String(v);
-  if (/^[=+\-@]/.test(v)) v = "'" + v;
+  // Fórmulas y fechas solas (aaaa-mm-dd) se guardan como texto: Sheets convertiría la fecha a tipo fecha
+  // y al leerla regresaría con hora, lo que rompe comparaciones y la forma de mostrarla.
+  if (/^[=+\-@]/.test(v) || /^\d{4}-\d{2}-\d{2}$/.test(v)) v = "'" + v;
   return v;
 }
 
 function fromCell_(v) {
-  if (v instanceof Date) return isoDate_(v);
+  if (v instanceof Date) {
+    // Celdas que Sheets ya convirtió a fecha (registros anteriores): una fecha sin hora vuelve como aaaa-mm-dd.
+    var iso = isoDate_(v);
+    return iso.slice(11, 19) === '00:00:00' ? iso.slice(0, 10) : iso;
+  }
   return v === null || v === undefined ? '' : String(v);
 }
 

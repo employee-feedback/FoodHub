@@ -18,13 +18,17 @@ function makeSheet(name) {
   s.getLastColumn = () => width();
   s.getMaxRows = () => Math.max(1000, s.data.length);
   s.setFrozenRows = n => { s.frozen = n; };
-  s.appendRow = row => { s.data.push(row.map(String)); };
+  // Como Sheets: un apóstrofo inicial fuerza texto y no se guarda; 'aaaa-mm-dd' sin apóstrofo se vuelve fecha.
+  s.written = [];   // todo lo que el backend mandó escribir, tal cual (para revisar el apóstrofo de texto)
+  const cell = val => { if (val instanceof RealDate) return val; const t = String(val); s.written.push(t); if (t[0] === "'") return t.slice(1); if (/^\d{4}-\d{2}-\d{2}$/.test(t)) return new FakeDate(t + 'T00:00:00-06:00'); return t; };
+  s.appendRow = row => { s.data.push(row.map(cell)); };
+  s.deleteRow = r => { s.data.splice(r - 1, 1); };
   s.getRange = (r, c, nr = 1, nc = 1) => { const rg = {
     getValues: () => Array.from({ length: nr }, (_, i) => Array.from({ length: nc }, (_, j) => (s.data[r - 1 + i] || [])[c - 1 + j] ?? '')),
     setValues: v => {
       v.forEach((row, i) => {
         while (s.data.length < r + i) s.data.push([]);
-        row.forEach((val, j) => { s.data[r - 1 + i][c - 1 + j] = String(val); });
+        row.forEach((val, j) => { s.data[r - 1 + i][c - 1 + j] = cell(val); });
       });
       return rg;
     },
@@ -83,7 +87,7 @@ const ctx = {
       createFile: blob => { const fid = 'file_' + Object.keys(drive).length; drive[fid] = { ...blob, folder: id, shared: false }; return { getId: () => fid }; } };
       folders[id] = f; return f; },
     getFolderById: id => { if (!folders[id]) throw new Error('no folder'); return folders[id]; },
-    getFileById: id => { if (!drive[id]) throw new Error('no file'); return { getBlob: () => ({ getBytes: () => drive[id].bytes }) }; }
+    getFileById: id => { if (!drive[id]) throw new Error('no file'); return { getBlob: () => ({ getBytes: () => drive[id].bytes }), setTrashed: v => { drive[id].trashed = !!v; } }; }
   },
   MailApp: {
     getRemainingDailyQuota: () => mailQuota.n,

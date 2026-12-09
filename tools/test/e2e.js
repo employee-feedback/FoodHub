@@ -35,10 +35,13 @@ const check = (n, c) => { if (c) { pass++; console.log('  ok   ' + n); } else { 
   const base = 'http://localhost:' + server.address().port + '/';
   const browser = await chromium.launch();
   const errors = [];
+  const PAGES = [];
+  process.on('unhandledRejection', async e => { console.log('Error en la prueba:', String(e).split('\n').slice(0, 3).join(' | '), JSON.stringify(errors)); for (let i = 0; i < PAGES.length; i++) { console.log('URL', i, PAGES[i].url()); await PAGES[i].screenshot({ path: '/tmp/fail' + i + '.png' }).catch(() => {}); } process.exit(1); });
   
   async function page(width) {
     const ctx = await browser.newContext({ viewport: { width, height: 900 }, timezoneId: 'America/Chihuahua', locale: 'es-MX' });
     const pg = await ctx.newPage();
+    PAGES.push(pg);
     pg.on('pageerror', e => errors.push(e.message));
     pg.on('console', m => { if (m.type() === 'error' && !/fonts\.g/.test(m.text())) errors.push(m.text()); });
     await pg.route('https://fonts.googleapis.com/**', r => r.fulfill({ status: 200, contentType: 'text/css', body: '' }));
@@ -124,7 +127,8 @@ const check = (n, c) => { if (c) { pass++; console.log('  ok   ' + n); } else { 
   await tb.waitForSelector('#n-pl');
   const opts = await tb.$$eval('#n-pl option', o => o.map(x => x.textContent));
   check('Nueva incidencia solo ofrece Juventud', opts.length === 1 && opts[0] === 'Juventud'); if (!(opts.length === 1)) console.log(opts);
-  await tb.click('#w-next');
+  if (!(await tb.inputValue("#n-srv"))) await tb.selectOption("#n-srv", { index: 1 });   // a ciertas horas no hay servicio que preseleccionar
+  await tb.click("#w-next");
   await tb.click('[data-cat="CAT-PLA"]');
   await tb.click('[data-tipo="TIP-07"]');
   await tb.click('#w-next');
@@ -301,6 +305,41 @@ const check = (n, c) => { if (c) { pass++; console.log('  ok   ' + n); } else { 
   await sv.waitForSelector('.tl');
   check('detalle sin desplazamiento horizontal en teléfono', !(await sv.evaluate(() => document.documentElement.scrollWidth > innerWidth)));
   await sv.screenshot({ path: '/tmp/claude-0/e2e_detalle_movil.png', fullPage: true });
+
+  console.log('Administrador: eliminar definitivamente un folio de prueba');
+  sim.advance(61 * 60e3);   // espera entre códigos de acceso
+  const ad = await page(1280);
+  await ad.goto(base);
+  await signIn(ad, 'admin@ejemplo.com');
+  await ad.waitForSelector('.nav');
+  const nowL = await ad.evaluate(() => { const d = new Date(Date.now() - 6 * 3600e3); return d.toISOString().slice(0, 16); });
+  const made = await ad.evaluate(async (det) => { try {
+    const srv = (await FH.call('catalog.get', {})).servicios.filter(s => s.planta_id === 'PLT-JUV')[0];
+    const c = await FH.call('inc.create', { planta_id: 'PLT-JUV', servicio_id: srv.servicio_id, detectada: det, tipo_id: 'TIP-15', descripcion: 'Prueba', datos: { tema: 'Prueba' } }, { write: true });
+    const g = await FH.call('inc.get', { folio: c.folio });
+    await FH.call('inc.action', { folio: c.folio, accion: 'cancelar', texto: 'Folio de prueba', version: g.version }, { write: true });
+    return c.folio; } catch (e) { return 'ERR ' + JSON.stringify(e); }
+  }, nowL).catch(e => 'ERR ' + e.message);
+    await ad.goto(base + '#seguimiento');
+  await ad.waitForSelector('#s-es');
+  check('el administrador puede filtrar por Cancelada', (await ad.$$eval('#s-es option', o => o.map(x => x.value))).includes('Cancelada'));
+  await ad.selectOption('#s-es', 'Cancelada');
+  await ad.waitForFunction(f => document.querySelector('#s-tbl') && document.querySelector('#s-tbl').textContent.includes(f), made);
+  check('ve el folio cancelado', true);
+  await ad.goto(base + '#seguimiento/' + made);
+  await ad.waitForSelector('[data-act="eliminar"]');
+  await ad.click('[data-act="eliminar"]');
+  await ad.fill('#m-tx', 'Folio de prueba');
+  await ad.fill('#m-cf', 'INC-MAL');
+  await ad.click('#m-ok');
+  await ad.waitForFunction(() => /exactamente/.test(document.querySelector('#m-err').textContent));
+  check('sin escribir el folio correcto no elimina', true);
+  await ad.screenshot({ path: '/tmp/claude-0/e2e_eliminar.png' });
+  await ad.fill('#m-cf', made);
+  await ad.click('#m-ok');
+  await ad.waitForFunction(() => location.hash === '#seguimiento' && !document.querySelector('.modal-bg'));
+  const gone = await ad.evaluate(f => FH.call('inc.get', { folio: f }).then(() => false, () => true), made);
+  check('elimina el folio y regresa a Seguimiento', gone);
 
   console.log('Correo no autorizado');
   const x = await page(400);
