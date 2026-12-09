@@ -611,7 +611,7 @@
       '<p class="muted">' + esc(tipoOf(w.tipo).nombre) + ' · ' + esc(plantName(w.pl)) + ' · ' + esc(fmtDate(w.det)) + '</p>' +
       (w.files.length && !bad.length ? '<p class="muted">' + w.files.length + (w.files.length === 1 ? ' archivo adjunto.' : ' archivos adjuntos.') + '</p>' : '') +
       (bad.length ? '<div class="note warn" style="text-align:left">' + I('triangle-alert', 18) + '<div><b>' + bad.length + (bad.length === 1 ? ' archivo no se subió' : ' archivos no se subieron') + '</b>Puedes agregarlos desde el detalle del folio. ' + esc(bad[0].error || '') + '</div></div>' : '') +
-      '<div class="note" style="text-align:left">' + I('info', 18) + '<div><b>Aviso al concesionario</b>El concesionario todavía no recibe avisos desde FoodHub. Avísale por los medios de siempre.</div></div>' +
+      '<div class="note" style="text-align:left">' + I('info', 18) + '<div><b>Aviso al concesionario</b>FoodHub enviará el aviso por correo al comedor de esta planta en los próximos minutos. Puedes ver el estado del envío en el detalle del folio.</div></div>' +
       '<div class="row" style="justify-content:center"><a class="btn pri" href="#seguimiento/' + encodeURIComponent(w.folio) + '">' + I('file-text', 18) + 'Ver detalle</a>' +
       '<button class="btn" id="n-again" type="button">' + I('circle-plus', 18) + 'Registrar otra</button></div></div>');
     $('#n-again').onclick = function () { var pl = w.pl; S.wiz = newWiz(); S.wiz.pl = pl; viewNueva(); };
