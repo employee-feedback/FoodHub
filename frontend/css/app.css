@@ -534,3 +534,11 @@ td details summary{cursor:pointer;color:var(--blue);margin-top:4px}
 .mark img{width:100%;height:100%;object-fit:contain;display:block}
 .logo-full{height:44px;width:auto;display:block}
 .rep-logo{height:22px;width:auto;vertical-align:middle;margin-right:6px}
+.logo-card{background:#fff;border-radius:12px;padding:10px 14px;display:block;width:100%}
+.logo-card img{width:100%;height:auto;display:block}
+.brand .mark{display:none}
+.app.mini .brand .mark{display:grid}
+.pv-top .logo-card{width:190px;padding:8px 12px;flex:none}
+.pv-top .pv-sub{margin-left:auto;text-align:right}
+@media (max-width:1100px){.app .brand .mark{display:grid}}
+@media (max-width:760px){.app .brand .mark{display:none}.app .brand .logo-card{display:block}}

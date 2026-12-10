@@ -49,7 +49,7 @@
   var L = { correo: '' };
   function brandMark() { return '<span class="mark"><img src="img/icono.png" alt=""></span>'; }
   function loginShell(inner, msg) {
-    root('<div class="login"><aside class="l-side"><div class="brand">' + brandMark() + '<div class="txt"><b>Food Track</b><small>Evaluación del servicio de comedor</small></div></div>' +
+    root('<div class="login"><aside class="l-side"><div class="brand">' + brandMark() + '<div class="txt logo-card"><img src="img/logo.png" alt="Food Track"></div>' + '</div>' +
       '<div><h2>Seguimiento del servicio de comedor en las cuatro plantas.</h2><p>Incidencias, auditorías mensuales y evaluación del proveedor en un solo lugar.</p></div>' +
       '<ul class="l-list"><li>' + I('map-pin', 18) + 'Cantera · Barrancas · Juventud · Américas</li><li>' + I('shield-check', 18) + 'Acceso solo para personal autorizado</li></ul></aside>' +
       '<main class="l-main"><div class="card"><div class="brand l-brand-m" style="padding:0"><img class="logo-full" src="img/logo.png" alt="Food Track"></div>' +
@@ -126,7 +126,7 @@
     var item = function (n) { return '<a href="#' + n[0] + '" class="' + (v === n[0] ? 'on' : '') + '"' + (v === n[0] ? ' aria-current="page"' : '') + ' title="' + n[1] + '">' + I(n[2], 20) + '<span>' + n[1] + '</span></a>'; };
     var main = nav.filter(function (n) { return n[0] !== 'configuracion'; }), admin = nav.filter(function (n) { return n[0] === 'configuracion'; });
     root('<div class="app' + (mini ? ' mini' : '') + '" id="app"><aside class="side" aria-label="Navegación principal">' +
-      '<div class="brand">' + brandMark() + '<div class="txt"><b>Food Track</b><small>Evaluación de comedor</small></div></div>' +
+      '<div class="brand">' + brandMark() + '<div class="txt logo-card"><img src="img/logo.png" alt="Food Track"></div>' + '</div>' +
       '<nav class="nav"><div class="sec-t">Operación</div>' + main.map(item).join('') + (admin.length ? '<div class="sec-t">Administración</div>' + admin.map(item).join('') : '') + '</nav>' +
       '<div class="side-foot"><button class="collapse" id="nav-toggle" type="button" aria-label="' + (mini ? 'Expandir menú' : 'Contraer menú') + '">' + I(mini ? 'panel-left-open' : 'panel-left-close', 20) + '<span>' + (mini ? 'Expandir menú' : 'Contraer menú') + '</span></button>' +
       '<div class="me"><span class="avatar" aria-hidden="true">' + esc(initials(who)) + '</span><div class="who"><b>' + esc(who) + '</b><span>' + esc(S.me.rol_nombre) + '</span></div>' +

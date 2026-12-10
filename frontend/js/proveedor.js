@@ -46,7 +46,7 @@
   function pill(e) { var x = ESTADO[e] || ['p-neu', e]; return '<span class="pill ' + x[0] + '">' + esc(x[1]) + '</span>'; }
 
   function shell(inner) {
-    $('#root').innerHTML = '<header class="pv-top"><div class="in"><span class="mark"><img src="img/icono.png" alt=""></span><div><b>Food Track</b><small>Seguimiento de incidencias del comedor</small></div></div></header><main class="pv">' + inner + '</main>';
+    $('#root').innerHTML = '<header class="pv-top"><div class="in"><div class="logo-card"><img src="img/logo.png" alt="Food Track"></div><small class="pv-sub">Seguimiento de incidencias del comedor</small></div></header><main class="pv">' + inner + '</main>';
   }
   function fail(msg) {
     shell('<div class="empty"><span class="e-ic">' + I('lock', 26) + '</span><h2>No se puede abrir este folio</h2><p>' + esc(msg) + '</p></div>');
