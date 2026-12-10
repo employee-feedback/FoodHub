@@ -656,9 +656,9 @@ if (inOneHour.slice(0, 7) === perA) {
 }
 const inFiveHours = vm.runInContext('isoDate_(new Date(Date.now() + 5 * 3600e3))', ctx).slice(0, 16);
 if (inFiveHours.slice(0, 10) === inOneHour.slice(0, 10) && inFiveHours.slice(11, 13) >= '10') {
-  r = call('aud.schedule', { planta_id: 'PLT-AME', fecha: inFiveHours, evaluador: 'enf2@ejemplo.com' }, enfA, rid());
+  r = call('aud.schedule', { planta_id: 'PLT-CAN', fecha: inFiveHours, evaluador: 'enf.can@ejemplo.com' }, admB, rid());
   m0 = mails.length; runQueue();
-  check('al programarla el supervisor todavía no recibe aviso', r.ok && !mails.slice(m0).some(m => /Auditoría del comedor de Américas/.test(m.subject)), r);
+  check('al programarla el supervisor todavía no recibe aviso', r.ok && !mails.slice(m0).some(m => /Auditoría del comedor de Cantera/.test(m.subject)), r);
 }
 r = call('aud.schedule', { planta_id: 'PLT-JUV', fecha: nextMonth + 'T10:00', evaluador: 'enf2@ejemplo.com' }, enfA, rid());
 const audN = r.data.programacion_id;
@@ -675,6 +675,113 @@ call('inc.action', { folio: fin.hallazgos[1], accion: 'cancelar', texto: 'Prueba
 r = call('inc.action', { folio: fin.hallazgos[1], accion: 'eliminar', texto: 'Prueba', confirmar: fin.hallazgos[1] }, admZ, rid());
 check('se elimina el hallazgo pero la foto sigue en la auditoría', r.ok && call('aud.get', { programacion_id: audJ }, admZ).data.fotos.some(f => f.evidencia_id === fotoPlaga) &&
   Object.values(sim.drive).filter(f => f.trashed).length === 0, r);
+
+console.log('Encuesta: lectura de la hoja original');
+r = call('admin.enc.sync', {}, admZ);
+check('sin configurar, la lectura falla con mensaje claro y avisa al administrador', r.ok && r.data.estado === 'error' && /Falta el ID/.test(r.data.error) &&
+  mails.some(m => /No se pudo leer la encuesta/.test(m.subject) && m.to === 'admin@ejemplo.com'), r);
+const encBook = ctx.SpreadsheetApp.create('Encuesta (otra cuenta)');
+const encSh = encBook.insertSheet('Respuestas');
+const dayA = Number(hoyA.slice(8, 10));
+const encDate = (i, hh) => new ctx.Date(perA + '-' + String(1 + (i % dayA)).padStart(2, '0') + 'T' + (hh || '12:30') + ':00-06:00');
+encSh.data.push(['Fecha', 'Planta', 'Calificación', 'Etiqueta', 'Motivos', 'Comentario', 'Servicio', 'TurnoServicio']);
+const encRows = [
+  [encDate(0), 'Juventud', 5, 'Excelente', 'Sabor', 'Muy rica la comida', 'Comida', 'Primer turno'],
+  [encDate(1), 'Juventud', 4, 'Buena', '', '', '', ''],
+  [encDate(2), 'Juventud', 2, 'Mala', 'Sabor, Porción', 'La porción fue muy chica', 'Comida', 'Primer turno'],
+  [encDate(3), 'Juventud', 1, 'Muy mala', 'Tiempo de espera', 'Mucha fila', 'Fuera de horario', ''],
+  [encDate(4), 'Juventud', 3, 'Regular', 'Temperatura', 'Llegó fría', '', ''],
+  [encDate(5), 'Juventud', 5, 'Excelente', '', '', '', ''],
+  [encDate(5), 'Juventud', 5, 'Excelente', '', '', '', ''],          // idéntica: segunda ocurrencia, no es duplicado
+  [encDate(6), 'Américas', 4, 'Buena', 'Atención', '', '', ''],
+  [encDate(7), 'Planta X', 4, 'Buena', '', '', '', ''],               // planta desconocida: no se importa
+  ['', '', '', '', '', '', '', '']
+];
+encRows.forEach(x => encSh.data.push(x));
+r = call('admin.enc.config', { hoja_id: 'https://docs.google.com/spreadsheets/d/' + encBook.getId() + 'xxxxxxxxxxxxxxxxxxxx/edit#gid=1', pestana: 'Respuestas' }, admZ, rid());
+check('acepta la dirección completa y guarda solo el ID', r.ok && r.data.hoja_id === encBook.getId() + 'xxxxxxxxxxxxxxxxxxxx', r);
+books[r.data.hoja_id] = encBook;   // en la simulación el ID largo apunta a la misma hoja
+r = call('admin.enc.sync', {}, admZ);
+check('primera carga: 8 respuestas válidas, la de planta desconocida se reporta', r.ok && r.data.estado === 'ok' && r.data.nuevas === 8 && /1 fila/.test(r.data.error), r.data);
+const encT = () => main.getSheetByName('ENC_Respuestas');
+check('nunca escribe en la hoja original', encSh.written.length === 0);
+r = call('admin.enc.sync', {}, admZ);
+check('segunda lectura no duplica', r.data.nuevas === 0 && encT().getLastRow() - 1 === 8, r.data);
+encSh.data.push([encDate(8, '13:00'), 'Juventud', 4, 'Buena', 'Variedad', 'Bien', 'Comida', 'Primer turno']);
+r = call('admin.enc.sync', {}, admZ);
+check('lectura incremental: solo la nueva', r.data.nuevas === 1, r.data);
+const removed = encSh.data.splice(2, 1)[0];
+r = call('admin.enc.sync', {}, admZ);
+check('si una fila desaparece del original se conserva y se marca', r.data.faltantes === 1 && encT().getLastRow() - 1 === 9, r.data);
+encSh.data.splice(2, 0, removed);
+r = call('admin.enc.sync', {}, admZ);
+check('si vuelve a aparecer se reactiva sin duplicar', r.data.nuevas === 0 && r.data.actualizadas === 1, r.data);
+const st0 = call('admin.enc.status', {}, admZ).data;
+encSh.data[0][2] = 'Puntaje';
+r = call('admin.enc.sync', {}, admZ);
+check('si cambian las columnas no importa nada y conserva lo anterior', r.data.estado === 'error' && /calificacion/.test(r.data.error) && encT().getLastRow() - 1 === 9, r.data);
+const st1 = call('admin.enc.status', {}, admZ).data;
+check('la última lectura exitosa no cambia por el error', st1.ultima_ok === st0.ultima_ok && st1.sincronizaciones[0].estado === 'error' && st1.total === 9);
+encSh.data[0][2] = 'Calificación';
+check('el servicio vacío se asigna por la hora y "Fuera de horario" se respeta', (() => {
+  const rows = encT().data.slice(1); const h = encT().data[0]; const ix = k => h.indexOf(k);
+  const fuera = rows.find(x => x[ix('comentario')] === 'Mucha fila'); const fria = rows.find(x => x[ix('comentario')] === 'Llegó fría');
+  return fuera[ix('servicio_id')] === 'FUERA' && fria[ix('origen_servicio')] === 'hora';
+})());
+check('Enfermería no puede configurar la encuesta', call('admin.enc.status', {}, login('enf2@ejemplo.com', true).data.session).error.code === 'FORBIDDEN');
+
+console.log('Evaluación mensual');
+const enfE = login('enf2@ejemplo.com', true).data.session;
+r = call('eva.list', { periodo: perA }, enfE);
+check('Enfermería ve solo sus plantas', r.ok && r.data.rows.map(x => x.planta_id).sort().join() === 'PLT-BAR,PLT-JUV', r);
+let ev = call('eva.get', { planta_id: 'PLT-JUV', periodo: perA }, enfE).data;
+const sat = ev.grupos.find(g => g.id === 'SAT');
+check('satisfacción = % de respuestas 4 y 5 del mes (5 de 8 en Juventud)', sat.pct === 62.5 && ev.encuesta.respuestas === 8, [sat, ev.encuesta.respuestas]);
+check('calidad: quejas de sabor, porción o temperatura solo con calificación 1–3 (2 de 8)', ev.grupos.find(g => g.id === 'CAL').indicadores.find(i => i.id === 'E-02').valor === 75);
+let wd = 0; for (let d = perA + '-01'; d.slice(0, 7) === perA; d = vm.runInContext(`addDays_('${d}', 1)`, ctx)) { const w = vm.runInContext(`dow_('${d}')`, ctx); if (w >= 1 && w <= 5) wd++; }
+check('días de operación = lunes a viernes + fines de semana con servicio registrado', ev.dias_operacion === wd + ev.dias_fin_semana, [ev.dias_operacion, wd, ev.dias_fin_semana]);
+const d1 = ev.grupos.find(g => g.id === 'SRV').indicadores.find(i => i.id === 'D-01');
+check('indicador por días: (días − días con incidencia) ÷ días', d1.valor === Math.round((ev.dias_operacion - d1.dias_con) / ev.dias_operacion * 1000) / 10, d1);
+vm.runInContext(`insert_('TRX_Incidencias', { folio: 'INC-JUV-PRUEBA-01', planta_id: 'PLT-JUV', tipo_id: 'TIP-01', categoria_id: 'CAT-SER', estado: 'Cerrada', dia_operativo: '${perA}-01', detectada: '${perA}-01T13:00:00-06:00' }, 'x')`, ctx);
+ev = call('eva.get', { planta_id: 'PLT-JUV', periodo: perA }, enfE).data;
+check('con comensales sin comida (aunque ya esté cerrada) hay plan de acción y no puede ser Excelente', ev.plan_accion === true && ev.criticas.some(c => c.folio === 'INC-JUV-PRUEBA-01') &&
+  (ev.global < 90 ? ev.clasificacion !== 'Excelente' : ev.clasificacion === 'Satisfactorio' && ev.tope_critico), [ev.plan_accion, ev.global, ev.clasificacion]);
+const conDato = ev.grupos.filter(g => g.pct !== null);
+const esperado = Math.round(conDato.reduce((a, g) => a + g.peso * g.pct, 0) / conDato.reduce((a, g) => a + g.peso, 0) * 10) / 10;
+check('global ponderado con los pesos del Excel, sin grupos sin dato', ev.global === esperado, [ev.global, esperado]);
+check('la auditoría finalizada del mes entra por sección', ev.auditoria.estado === 'Finalizada' && ev.grupos.find(g => g.id === 'INO').indicadores.some(i => i.fuente === 'auditoria' && i.valor !== null));
+check('los hallazgos de auditoría no cuentan otra vez como incidencias', ev.grupos.every(g => g.indicadores.every(i => !(i.folios || []).some(f => f.tipo_id === 'TIP-AUD'))));
+check('motivos y comentarios del mes, separados a mejorar / positivos', ev.encuesta.motivos[0].total >= 1 && ev.encuesta.comentarios_mejorar.length === 3 && ev.encuesta.comentarios_positivos.length === 2 &&
+  ev.encuesta.comentarios_mejorar.every(c => c.calificacion <= 3), ev.encuesta);
+const evB = call('eva.get', { planta_id: 'PLT-BAR', periodo: perA }, enfE).data;
+check('sin auditoría: el dato de auditoría queda sin dato, no en 0', evB.grupos.every(g => g.indicadores.filter(i => i.fuente === 'auditoria').every(i => i.valor === null)));
+r = call('eva.list', { periodo: perA }, admZ);
+check('vista "Todas las plantas": promedio de las plantas con dato y encuesta combinada', r.data.todas && r.data.todas.encuesta.respuestas === 9 &&
+  r.data.todas.global === Math.round(r.data.rows.filter(x => x.global !== null).reduce((a, x) => a + x.global, 0) / r.data.rows.filter(x => x.global !== null).length * 10) / 10, r.data.todas);
+check('Enfermería no cierra ni reabre', call('eva.action', { planta_id: 'PLT-JUV', periodo: perA, accion: 'cerrar' }, enfE, rid()).error.code === 'FORBIDDEN');
+r = call('eva.action', { planta_id: 'PLT-JUV', periodo: vm.runInContext('curPeriod_()', ctx), accion: 'cerrar' }, admZ, rid());
+check('el mes en curso no se cierra', !r.ok && /no termina/.test(r.error.message));
+r = call('eva.action', { planta_id: 'PLT-JUV', periodo: perA, accion: 'cerrar' }, admZ, rid());
+check('el administrador cierra un mes pasado', r.ok && r.data.estado === 'Cerrada');
+const frozen = call('eva.get', { planta_id: 'PLT-JUV', periodo: perA }, admZ).data;
+encSh.data.push([encDate(9), 'Juventud', 1, 'Muy mala', 'Sabor', 'Tarde', '', '']);
+call('admin.enc.sync', {}, admZ);
+const after = call('eva.get', { planta_id: 'PLT-JUV', periodo: perA }, admZ).data;
+check('cerrado queda congelado aunque llegue información tarde', after.estado === 'Cerrada' && after.global === frozen.global && after.encuesta.respuestas === 8 && after.puede.reabrir);
+r = call('eva.action', { planta_id: 'PLT-JUV', periodo: perA, accion: 'reabrir', texto: '' }, admZ, rid());
+check('reabrir pide motivo', !r.ok);
+r = call('eva.action', { planta_id: 'PLT-JUV', periodo: perA, accion: 'reabrir', texto: 'Llegaron respuestas tarde' }, admZ, rid());
+const reab = call('eva.get', { planta_id: 'PLT-JUV', periodo: perA }, admZ).data;
+check('reabierta se recalcula con lo nuevo', r.ok && reab.estado === 'Reabierta' && reab.encuesta.respuestas === 9 && reab.puede.cerrar);
+let today = vm.runInContext('nowIso_()', ctx).slice(0, 10);
+if (Number(today.slice(8, 10)) < 5) advance((5 - Number(today.slice(8, 10))) * 86400e3 + 3600e3);
+runQueue();
+const prevPer = vm.runInContext('prevPeriod_(curPeriod_())', ctx);
+const evaRows = main.getSheetByName('EVA_Mensual').data.slice(1);
+check('el día 5 se congela solo el mes anterior de cada planta', evaRows.filter(x => x[2] === prevPer && x[3] === 'Cerrada').length === 4, evaRows.map(x => [x[2], x[3]]));
+check('la reabierta a propósito no se vuelve a cerrar sola', evaRows.some(x => x[2] === perA && x[1] === 'PLT-JUV' && x[3] === 'Reabierta'));
+r = call('eva.history', {}, admZ);
+check('histórico: meses desde que hay datos, con promedios por semestre y año', r.ok && r.data.meses.includes(perA) && r.data.rows.length === 4 && r.data.rows.find(x => x.planta_id === 'PLT-JUV').meses.some(m => m.periodo === perA && m.estado === 'Reabierta') && r.data.rows[0].resumen.length >= 1, r.data.meses);
 
 console.log('Bitácora');
 const logRows = books[props.LOG_ID].getSheetByName('SYS_Bitacora').data;

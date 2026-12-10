@@ -118,6 +118,19 @@ Quién hace qué: Enfermería programa y realiza la auditoría; Servicios la con
 2. Ejecuta `setup`: debe aparecer **Columnas agregadas en AUD_Programacion** (`aviso_proveedor`).
 3. **Nueva versión.** La URL `/exec` debe decir `"version":"0.7.2"`.
 
+### Actualización 0.8.0: evaluación mensual y encuesta
+
+Agrega la evaluación mensual automática por planta (incidencias por días, auditoría y encuesta), el histórico, y la lectura de la encuesta de satisfacción.
+
+1. En Apps Script **crea dos archivos** de secuencia de comandos: `Encuesta` y `Evaluacion`, con el contenido de `backend/Encuesta.gs` y `backend/Evaluacion.gs`.
+2. **Reemplaza** `Api.gs`, `Config.gs`, `Db.gs`, `Notificaciones.gs` y `Schema.gs`.
+3. Ejecuta `setup`. Debe aparecer **Columnas agregadas en ENC_Respuestas**, la hoja **EVA_Mensual** y **Tarea creada: lectura de la encuesta cada hora**. Si pide permisos, acéptalos.
+4. **Nueva versión.** La URL `/exec` debe decir `"version":"0.8.0"`.
+5. En FoodHub: **Configuración → Encuesta**, pega la dirección de la hoja de la encuesta, pestaña `Respuestas`, **Guardar** y **Leer ahora**. La primera lectura trae todo el histórico y puede tardar uno o dos minutos.
+6. Revisa que el número de respuestas por planta coincida con tu tablero actual.
+
+La hoja de la encuesta solo se lee: FoodHub nunca escribe en ella. El ID de la hoja se guarda en la base de FoodHub, no en el código.
+
 ## Reglas de seguridad
 
 - No compartas la hoja **FoodHub – Base de datos** ni la carpeta **FoodHub – Evidencias** con nadie. Quien pueda editarla se salta las validaciones y la bitácora.

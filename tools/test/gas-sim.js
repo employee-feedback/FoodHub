@@ -94,12 +94,12 @@ const ctx = {
     sendEmail: o => { if (mailFail.on) throw new Error('Servicio de correo no disponible'); mailQuota.n -= o.to.split(',').length + (o.cc ? o.cc.split(',').length : 0); mails.push(o); }
   },
   ScriptApp: { getProjectTriggers: () => triggers.map(h => ({ getHandlerFunction: () => h })),
-    newTrigger: h => { const b = { timeBased: () => b, everyMinutes: () => b, atHour: () => b, everyDays: () => b, inTimezone: () => b, create: () => { triggers.push(h); } }; return b; } },
+    newTrigger: h => { const b = { timeBased: () => b, everyMinutes: () => b, everyHours: () => b, atHour: () => b, everyDays: () => b, inTimezone: () => b, create: () => { triggers.push(h); } }; return b; } },
   ContentService: { MimeType: { JSON: 'json' }, createTextOutput: s => ({ content: s, setMimeType() { return this; } }) }
 };
 vm.createContext(ctx);
 const dir = path.join(__dirname, '..', '..', 'backend');
-for (const f of ['Config.gs', 'Schema.gs', 'Db.gs', 'Auth.gs', 'Bitacora.gs', 'Incidencias.gs', 'Evidencias.gs', 'Proveedor.gs', 'Notificaciones.gs', 'Auditoria.gs', 'Api.gs', 'Setup.gs', 'Seed.gs']) {
+for (const f of ['Config.gs', 'Schema.gs', 'Db.gs', 'Auth.gs', 'Bitacora.gs', 'Incidencias.gs', 'Evidencias.gs', 'Proveedor.gs', 'Notificaciones.gs', 'Auditoria.gs', 'Encuesta.gs', 'Evaluacion.gs', 'Api.gs', 'Setup.gs', 'Seed.gs']) {
   vm.runInContext(fs.readFileSync(path.join(dir, f), 'utf8'), ctx, { filename: f });
 }
 

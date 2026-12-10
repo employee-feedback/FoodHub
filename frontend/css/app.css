@@ -471,3 +471,28 @@ ul.plain{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;g
   .ap-seg{width:100%}.ap-seg label{flex:1}.ap-seg span{text-align:center;padding:11px 8px}
 }
 #a-save .ic,.mnav .ic{display:inline-block;vertical-align:-2px}
+
+/* Evaluación mensual */
+.eva-sum{display:grid;grid-template-columns:minmax(220px,300px) 1fr;gap:24px;margin-bottom:16px}
+.es-main{display:flex;flex-direction:column;gap:8px;align-items:flex-start;font-size:13.5px}
+.eva-big{font-size:40px;font-weight:650;color:var(--navy);line-height:1.05}
+.es-groups,.motivos{display:flex;flex-direction:column;gap:10px;justify-content:center}
+.eg{display:grid;grid-template-columns:minmax(150px,1.3fr) 2fr 64px;gap:12px;align-items:center;font-size:13.5px}
+.eg b{text-align:right;color:var(--navy)}
+.ebar{margin:0}
+.sub-h{font-size:13px;font-weight:600;color:var(--muted);margin:0 0 10px;text-transform:uppercase;letter-spacing:.04em}
+.cmt-col h3{display:flex;align-items:center;gap:6px;font-size:14px;margin:0 0 8px;color:var(--navy)}
+.cmts{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px;max-height:420px;overflow:auto}
+.cmts li{border:1px solid var(--line);border-radius:var(--r-sm);padding:10px 12px;font-size:13.5px}
+.cmts p{margin:4px 0 2px}
+.cm-h{display:flex;gap:8px;flex-wrap:wrap;align-items:center;font-size:12px}
+.stars{font-weight:650;color:var(--navy)}
+.kv{display:flex;flex-direction:column;gap:2px;font-size:13px}.kv b{font-size:20px;color:var(--navy)}
+td.nowrap,.nowrap{white-space:nowrap}
+td details summary{cursor:pointer;color:var(--blue);margin-top:4px}
+#e-body{display:flex;flex-direction:column;gap:16px}
+#e-body>.card{margin:0}
+@media (max-width:760px){.eva-sum{grid-template-columns:1fr}.eg{grid-template-columns:1fr 1fr 56px}}
+.acard .pill{align-self:flex-start}
+.note{font-size:12.5px;margin:0}
+.note .ic,.es-main .ic,.kv .ic{display:inline-block;vertical-align:-2px}

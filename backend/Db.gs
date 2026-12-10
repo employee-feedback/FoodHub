@@ -89,6 +89,23 @@ function insert_(name, obj, actor) {
   return obj;
 }
 
+/** Inserta muchos registros en una sola escritura (importación de la encuesta). */
+function insertMany_(name, objs, actor) {
+  if (!objs.length) return 0;
+  var t = table_(name);
+  var now = nowIso_();
+  var rows = objs.map(function (obj) {
+    if (t.idx.version !== undefined) {
+      obj.creado_en = now; obj.creado_por = actor || 'sistema'; obj.actualizado_en = now; obj.actualizado_por = actor || 'sistema'; obj.version = 1;
+      if (obj.activo === undefined) obj.activo = 'SI';
+    }
+    return rowFrom_(t, obj);
+  });
+  t.sheet.getRange(t.sheet.getLastRow() + 1, 1, rows.length, t.headers.length).setValues(rows);
+  invalidate_(name);
+  return rows.length;
+}
+
 /**
  * Actualiza un registro por clave primaria con control de versión optimista.
  * expectedVersion: la versión que el usuario tenía en pantalla; si otro la cambió antes, se rechaza.

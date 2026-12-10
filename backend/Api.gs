@@ -42,6 +42,13 @@ var ROUTES = {
   'aud.evidence.add':  ['auditoria.realizar', apiAudEvidAdd_, true],
   'aud.evidence.get':  ['auditoria.ver', apiAudEvidGet_, false],
   'aud.evidence.remove': ['auditoria.realizar', apiAudEvidRemove_, true],
+  'eva.list':          ['evaluacion.ver', apiEvaList_, false],
+  'eva.get':           ['evaluacion.ver', apiEvaGet_, false],
+  'eva.history':       ['evaluacion.ver', apiEvaHistory_, false],
+  'eva.action':        ['evaluacion.ver', apiEvaAction_, true],      // solo el administrador (lo revisa la función)
+  'admin.enc.status':  ['usuarios.administrar', apiEncStatus_, false],
+  'admin.enc.config':  ['usuarios.administrar', apiEncConfigSave_, true],
+  'admin.enc.sync':    ['usuarios.administrar', apiEncSync_, false],
   // Concesionario: sin sesión; el enlace del folio (token) se valida en cada acción.
   'prov.get':          [null, apiProvGet_, false],
   'prov.action':       [null, apiProvAction_, false],      // idempotente por dentro

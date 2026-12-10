@@ -154,6 +154,7 @@ function procesarCola() {
   cache.put('cola:corriendo', '1', 600);
   try {
     scheduleReminders_();
+    try { evaAutoClose_(); } catch (e) { console.error(e); }   // congela el mes anterior el día 5 (una vez al día)
     return sendQueue_();
   } finally {
     cache.remove('cola:corriendo');
@@ -303,6 +304,10 @@ function installTriggers_(report) {
   if (have.indexOf('resumenDiario') < 0) {
     ScriptApp.newTrigger('resumenDiario').timeBased().atHour(APP.RESUMEN_HORA).everyDays(1).inTimezone(APP.TZ).create();
     report.push('Tarea creada: resumen diario a las ' + APP.RESUMEN_HORA + ':00');
+  }
+  if (have.indexOf('sincronizarEncuesta') < 0) {
+    ScriptApp.newTrigger('sincronizarEncuesta').timeBased().everyHours(1).create();
+    report.push('Tarea creada: lectura de la encuesta cada hora');
   }
 }
 

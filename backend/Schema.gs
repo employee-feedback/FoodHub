@@ -42,7 +42,9 @@ var SCHEMA = {
   // ---- Indicadores y encuesta ----
   IND_MetasPonderaciones:  ['meta_id', 'indicador_id', 'grupo', 'meta', 'peso', 'vigencia', 'estado', 'aprobado_por'],
   IND_ResultadosMensuales: ['resultado_id', 'planta_id', 'periodo', 'indicador_id', 'numerador', 'denominador', 'valor', 'version_calculo'],
-  ENC_Respuestas:          ['enc_id', 'huella', 'ocurrencia', 'fecha', 'planta_id', 'calificacion', 'etiqueta', 'motivos', 'comentario', 'servicio_id', 'esquema', 'positiva', 'origen_servicio', 'vista_primera', 'vista_ultima', 'en_origen']
+  ENC_Respuestas:          ['enc_id', 'huella', 'ocurrencia', 'fecha', 'planta_id', 'calificacion', 'etiqueta', 'motivos', 'comentario', 'servicio_id', 'esquema', 'positiva', 'origen_servicio', 'vista_primera', 'vista_ultima', 'en_origen', 'dia_operativo'],
+  // Evaluación mensual: una fila por planta y mes, solo cuando se congela (cerrada). El mes en curso se calcula al vuelo.
+  EVA_Mensual:             ['evaluacion_id', 'planta_id', 'periodo', 'estado', 'global', 'clasificacion', 'plan_accion', 'resultado', 'calculada_en', 'cerrada_en', 'cerrada_por', 'reabierta_en', 'reabierta_por', 'motivo_reapertura']
 };
 
 /** Tablas sin columnas STD (registros de solo inserción o técnicos). */
