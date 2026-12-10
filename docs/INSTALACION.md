@@ -125,7 +125,7 @@ Agrega la evaluación mensual automática por planta (incidencias por días, aud
 1. En Apps Script **crea dos archivos** de secuencia de comandos: `Encuesta` y `Evaluacion`, con el contenido de `backend/Encuesta.gs` y `backend/Evaluacion.gs`.
 2. **Reemplaza** `Api.gs`, `Config.gs`, `Db.gs`, `Notificaciones.gs` y `Schema.gs`.
 3. Ejecuta `setup`. Debe aparecer **Columnas agregadas en ENC_Respuestas**, la hoja **EVA_Mensual** y **Tarea creada: lectura de la encuesta cada hora**. Si pide permisos, acéptalos.
-4. **Nueva versión.** La URL `/exec` debe decir `"version":"0.8.0"`.
+4. **Nueva versión.** La URL `/exec` debe decir `"version":"0.8.1"` (0.8.1: lectura más rápida y "Leer respuestas desde").
 5. En FoodHub: **Configuración → Encuesta**, pega la dirección de la hoja de la encuesta, pestaña `Respuestas`, **Guardar** y **Leer ahora**. La primera lectura trae todo el histórico y puede tardar uno o dos minutos.
 6. Revisa que el número de respuestas por planta coincida con tu tablero actual.
 

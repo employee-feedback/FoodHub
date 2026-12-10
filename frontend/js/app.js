@@ -1698,6 +1698,8 @@
         'La hoja debe estar compartida como Lector con la cuenta de FoodHub.</p>' +
         '<form id="ef" class="form" novalidate><div class="field wide"><label for="e-id">ID o dirección de la hoja</label><input id="e-id" type="text" autocomplete="off" value="' + esc(st.hoja_id) + '" placeholder="https://docs.google.com/spreadsheets/d/…"></div>' +
         '<div class="field"><label for="e-tab">Pestaña</label><input id="e-tab" type="text" value="' + esc(st.pestana) + '"></div>' +
+        '<div class="field"><label for="e-de">Leer respuestas desde</label><input id="e-de" type="date" value="' + esc(st.hoja_id ? st.desde : nowLocal().slice(0, 8) + '01') + '">' +
+        '<small class="muted">Las anteriores no se importan. Déjalo vacío para traer todo el histórico.</small></div>' +
         '<div class="field wide"><p id="e-err" class="err" role="alert" style="margin:0"></p><div class="row"><button class="btn pri" type="submit">Guardar</button>' +
         '<button class="btn" type="button" id="e-sync"' + (st.hoja_id ? '' : ' disabled') + '>' + I('refresh-cw', 16) + 'Leer ahora</button></div></div></form>' +
         '<div class="grid g4"><div class="kv"><span class="muted">Última lectura exitosa</span><b style="font-size:15px">' + (st.ultima_ok ? esc(fmtDate(st.ultima_ok)) : 'Nunca') + '</b></div>' +
@@ -1709,7 +1711,7 @@
         }));
       $('#ef').onsubmit = function (ev) {
         ev.preventDefault();
-        FH.call('admin.enc.config', { hoja_id: $('#e-id').value, pestana: $('#e-tab').value }, { write: true, requestId: FH.uuid() })
+        FH.call('admin.enc.config', { hoja_id: $('#e-id').value, pestana: $('#e-tab').value, desde: $('#e-de').value }, { write: true, requestId: FH.uuid() })
           .then(function () { toast('Encuesta configurada'); cfgEncuesta(); }).catch(function (e) { $('#e-err').textContent = e.message; });
       };
       $('#e-sync').onclick = function () {

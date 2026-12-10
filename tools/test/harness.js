@@ -783,6 +783,31 @@ check('la reabierta a propósito no se vuelve a cerrar sola', evaRows.some(x => 
 r = call('eva.history', {}, admZ);
 check('histórico: meses desde que hay datos, con promedios por semestre y año', r.ok && r.data.meses.includes(perA) && r.data.rows.length === 4 && r.data.rows.find(x => x.planta_id === 'PLT-JUV').meses.some(m => m.periodo === perA && m.estado === 'Reabierta') && r.data.rows[0].resumen.length >= 1, r.data.meses);
 
+console.log('Encuesta: solo desde una fecha y miles de filas');
+const big = ctx.SpreadsheetApp.create('Encuesta grande');
+const bigS = big.insertSheet('Respuestas');
+bigS.data.push(['Fecha', 'Planta', 'Calificación', 'Etiqueta', 'Motivos', 'Comentario', 'Servicio', 'TurnoServicio']);
+const curP = vm.runInContext('curPeriod_()', ctx);
+const PL = ['Cantera', 'Barrancas', 'Juventud', 'Américas'];
+for (let i = 0; i < 6000; i++) {
+  const old = i < 5000;
+  const day = old ? '2025-' + String(1 + (i % 12)).padStart(2, '0') + '-15' : curP + '-0' + (1 + (i % 4));
+  bigS.data.push([new ctx.Date(day + 'T' + String(6 + (i % 14)).padStart(2, '0') + ':' + String(i % 60).padStart(2, '0') + ':00-06:00'), PL[i % 4], 1 + (i % 5), '', i % 3 ? 'Sabor' : '', 'c' + i, '', '']);
+}
+const bigId = big.getId() + 'zzzzzzzzzzzzzzzzzzzz';
+books[bigId] = big;
+r = call('admin.enc.config', { hoja_id: bigId, pestana: 'Respuestas', desde: curP + '-01' }, admZ, rid());
+check('guarda la fecha de inicio', r.ok && r.data.desde === curP + '-01', r);
+const before = encT().getLastRow() - 1;
+const t0 = Date.now();
+r = call('admin.enc.sync', {}, admZ);
+const ms = Date.now() - t0;
+check('solo importa las del mes (1,000 de 6,000) y no marca como faltantes las anteriores', r.ok && r.data.nuevas === 1000 && r.data.leidas === 1000 && r.data.faltantes === 0 &&
+  encT().getLastRow() - 1 === before + 1000, [r.data, before]);
+check('6,000 filas se procesan rápido (' + ms + ' ms)', ms < 15000);
+r = call('admin.enc.config', { hoja_id: bigId, pestana: 'Respuestas', desde: 'mal' }, admZ, rid());
+check('valida la fecha de inicio', !r.ok);
+
 console.log('Bitácora');
 const logRows = books[props.LOG_ID].getSheetByName('SYS_Bitacora').data;
 check('registra inicios de sesión y cambios de usuarios', logRows.some(x => x[3] === 'login') && logRows.some(x => x[3] === 'usuario.crear') && logRows.some(x => x[3] === 'login.codigo.rechazado') && logRows.some(x => x[3] === 'login.codigo.incorrecto'));
