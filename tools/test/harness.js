@@ -611,6 +611,7 @@ console.log('Auditoría mensual: correo de hallazgos al comedor');
 m0 = mails.length; runQueue();
 const hm = mails.slice(m0).filter(m => /Hallazgos de la auditoría/.test(m.subject));
 check('un solo correo al comedor de la planta con todos los hallazgos', hm.length === 1 && hm[0].to === 'comedor.juv@prov.com' && fin.hallazgos.every(f => hm[0].body.includes(f)), hm.map(m => m.subject));
+check('el correo de hallazgos lleva copia al coordinador', hm.length === 1 && hm[0].cc === 'coord@prov.com', hm.map(m => [m.to, m.cc]));
 const toks = (hm[0].body.match(/proveedor\.html#t=([A-Za-z0-9_-]+)/g) || []).map(x => x.split('=')[1]);
 check('un enlace por folio', toks.length === 2);
 r = pcall('prov.get', { token: toks[1] });

@@ -535,7 +535,8 @@ function sendAuditNotice_(n) {
       updateQuiet_('SYS_Notificaciones', n.notificacion_id, { error: 'Falta el correo del concesionario de esa planta en Configuración → Contactos.' });
       return 'pendiente';
     }
-    if (MailApp.getRemainingDailyQuota() < rc.length) return 'sin_cuota';
+    var cc = contacts_('coordinador', a.planta_id).filter(function (x) { return rc.indexOf(x) < 0; });   // copia al coordinador (10 dic 2026)
+    if (MailApp.getRemainingDailyQuota() < rc.length + cc.length) return 'sin_cuota';
     var tokens = withLock_(function () { return incs.map(function (r) { return issueToken_(r.folio); }); });
     var limite = Number(param_('plazo_respuesta_horas')) || 24;
     var items = incs.map(function (r, i) { var d = parseJson_(r.datos); return { folio: r.folio, texto: d.seccion + ': ' + d.punto, obs: r.descripcion, link: provLink_(tokens[i]) }; });
@@ -549,12 +550,14 @@ function sendAuditNotice_(n) {
         return '<div style="border:1px solid #D9E2EC;border-radius:8px;padding:12px 14px;margin:0 0 10px"><b>' + escHtml_(x.folio) + '</b><br>' + escHtml_(x.texto) +
           '<br><span style="color:#52667D">Observación: ' + escHtml_(x.obs) + '</span><br><a href="' + escHtml_(x.link) + '" style="display:inline-block;margin-top:8px;color:#087F8C;font-weight:bold">Abrir el folio</a></div>';
       }).join('') + '<p style="color:#52667D;font-size:12px">' + escHtml_(foot) + '</p></div>';
-    var r = audMail_(n, { to: rc.join(','), subject: 'FoodHub · Hallazgos de la auditoría · ' + planta + ' (' + items.length + ')', body: text, htmlBody: html }, tokens);
+    var msgH = { to: rc.join(','), subject: 'FoodHub · Hallazgos de la auditoría · ' + planta + ' (' + items.length + ')', body: text, htmlBody: html };
+    if (cc.length) msgH.cc = cc.join(',');
+    var r = audMail_(n, msgH, tokens);
     if (r === 'enviada') {
       withLock_(function () {
         incs.forEach(function (x) {
           if (!x.notificada) updateQuiet_('TRX_Incidencias', x.folio, { notificada: nowIso_() });
-          history_(x.folio, 'sistema', 'aviso', 'nuevo', '', rc.join(', '));
+          history_(x.folio, 'sistema', 'aviso', 'nuevo', '', rc.concat(cc).join(', '));
         });
       });
     }
@@ -578,7 +581,7 @@ function audMail_(n, msg, tokens) {
     updateQuiet_('SYS_Notificaciones', n.notificacion_id, { intentos: k, error: String(e && e.message || e).slice(0, 300), estado: k >= NOTIF_MAX_INTENTOS ? NOTIF.ERR : NOTIF.PEN });
     return 'error';
   }
-  updateQuiet_('SYS_Notificaciones', n.notificacion_id, { estado: NOTIF.ENV, enviada: nowIso_(), destinatarios: String(msg.to).replace(/,/g, ', '), error: '', intentos: Number(n.intentos || 0) + 1 });
+  updateQuiet_('SYS_Notificaciones', n.notificacion_id, { estado: NOTIF.ENV, enviada: nowIso_(), destinatarios: String(msg.to + (msg.cc ? ',' + msg.cc : '')).replace(/,/g, ', '), error: '', intentos: Number(n.intentos || 0) + 1 });
   return 'enviada';
 }
 

@@ -155,9 +155,9 @@ En la evaluación mensual, cada servicio afectado (cada horario de la matriz) re
 
 ### Actualización 0.9.3: el coordinador recibe el aviso inicial
 
-El aviso de cada incidencia nueva va al supervisor del comedor de la planta con copia al coordinador del concesionario (cada aviso usa un correo más de la cuota diaria).
+El aviso de cada incidencia nueva y el correo de hallazgos de auditoría van al supervisor del comedor de la planta con copia al coordinador del concesionario (cada aviso usa un correo más de la cuota diaria).
 
-1. **Reemplaza** `Notificaciones.gs` y `Config.gs`.
+1. **Reemplaza** `Notificaciones.gs`, `Auditoria.gs` y `Config.gs`.
 2. **Nueva versión** (no hace falta setup). La URL `/exec` debe decir `"version":"0.9.3"`.
 
 ## Reglas de seguridad
