@@ -14,7 +14,7 @@
 
 var APP = {
   NAME: 'FoodHub',
-  VERSION: '0.7.0',
+  VERSION: '0.7.1',
   FRONTEND_URL: 'https://employee-feedback.github.io/FoodHub/',
   RESUMEN_HORA: 8,                    // resumen diario a Enfermería y Servicios (lunes a viernes)
   COLA_MINUTOS: 15,                   // cada cuánto se revisa la cola de correos

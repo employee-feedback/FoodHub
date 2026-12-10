@@ -20,7 +20,7 @@ function makeSheet(name) {
   s.setFrozenRows = n => { s.frozen = n; };
   // Como Sheets: un apóstrofo inicial fuerza texto y no se guarda; 'aaaa-mm-dd' sin apóstrofo se vuelve fecha.
   s.written = [];   // todo lo que el backend mandó escribir, tal cual (para revisar el apóstrofo de texto)
-  const cell = val => { if (val instanceof RealDate) return val; const t = String(val); s.written.push(t); if (t[0] === "'") return t.slice(1); if (/^\d{4}-\d{2}-\d{2}$/.test(t)) return new FakeDate(t + 'T00:00:00-06:00'); return t; };
+  const cell = val => { if (val instanceof RealDate) return val; const t = String(val); s.written.push(t); if (t[0] === "'") return t.slice(1); if (/^\d{4}-\d{2}-\d{2}$/.test(t)) return new FakeDate(t + 'T00:00:00-06:00'); if (/^\d{4}-\d{2}$/.test(t)) return new FakeDate(t + '-01T00:00:00-06:00'); return t; };
   s.appendRow = row => { s.data.push(row.map(cell)); };
   s.deleteRow = r => { s.data.splice(r - 1, 1); };
   s.getRange = (r, c, nr = 1, nc = 1) => { const rg = {

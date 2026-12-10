@@ -41,6 +41,8 @@ function all_(name) {
     if (values[r][0] === '' || values[r][0] === null) continue;
     var o = { _row: r + 2 };
     for (var c = 0; c < t.headers.length; c++) o[t.headers[c]] = fromCell_(values[r][c]);
+    // Un periodo (aaaa-mm) que Sheets convirtió a fecha regresa como aaaa-mm-01: se recorta al mes.
+    if (o.periodo && /^\d{4}-\d{2}-\d{2}$/.test(o.periodo)) o.periodo = o.periodo.slice(0, 7);
     out.push(o);
   }
   return out;
@@ -165,7 +167,7 @@ function toCell_(v) {
   v = String(v);
   // Fórmulas y fechas solas (aaaa-mm-dd) se guardan como texto: Sheets convertiría la fecha a tipo fecha
   // y al leerla regresaría con hora, lo que rompe comparaciones y la forma de mostrarla.
-  if (/^[=+\-@]/.test(v) || /^\d{4}-\d{2}-\d{2}$/.test(v)) v = "'" + v;
+  if (/^[=+\-@]/.test(v) || /^\d{4}-\d{2}(-\d{2})?$/.test(v)) v = "'" + v;
   return v;
 }
 
