@@ -639,6 +639,10 @@ if (inOneHour.slice(0, 7) === perA) {
   const audB = r.data.programacion_id;
   m0 = mails.length; runQueue();
   check('sin recordatorio si se programó hoy mismo', !mails.slice(m0).some(m => /Auditoría de Barrancas/.test(m.subject)));
+  const sup = mails.slice(m0).filter(m => /Auditoría del comedor de Barrancas hoy/.test(m.subject));
+  check('aviso al supervisor del comedor 2 h antes, aunque se programó hoy, sin enlace', sup.length === 1 && sup[0].to === 'comedor.bar@prov.com' && !/https?:/.test(sup[0].body) && /acompañe/.test(sup[0].body), mails.slice(m0).map(m => m.subject));
+  m0 = mails.length; runQueue();
+  check('el aviso al supervisor sale una sola vez', !mails.slice(m0).some(m => /Auditoría del comedor de Barrancas/.test(m.subject)));
   vm.runInContext(`updateQuiet_('AUD_Programacion', '${audB}', { programada_en: '2000-01-01T00:00:00-06:00', recordatorio_dia: '' })`, ctx);
   m0 = mails.length; runQueue(); runQueue();
   const rm = mails.slice(m0).filter(m => /Auditoría de Barrancas/.test(m.subject));
@@ -649,6 +653,12 @@ if (inOneHour.slice(0, 7) === perA) {
   r = call('aud.action', { programacion_id: audB, accion: 'cancelar', texto: 'Planta en paro técnico', version: ga.version }, enfA, rid());
   check('cancelada queda sin dato y permite programar otra ese mes', r.ok && call('aud.get', { programacion_id: audB }, enfA).data.sin_dato &&
     call('aud.schedule', { planta_id: 'PLT-BAR', fecha: inOneHour, evaluador: 'enf2@ejemplo.com' }, enfA, rid()).ok);
+}
+const inFiveHours = vm.runInContext('isoDate_(new Date(Date.now() + 5 * 3600e3))', ctx).slice(0, 16);
+if (inFiveHours.slice(0, 10) === inOneHour.slice(0, 10) && inFiveHours.slice(11, 13) >= '10') {
+  r = call('aud.schedule', { planta_id: 'PLT-AME', fecha: inFiveHours, evaluador: 'enf2@ejemplo.com' }, enfA, rid());
+  m0 = mails.length; runQueue();
+  check('al programarla el supervisor todavía no recibe aviso', r.ok && !mails.slice(m0).some(m => /Auditoría del comedor de Américas/.test(m.subject)), r);
 }
 r = call('aud.schedule', { planta_id: 'PLT-JUV', fecha: nextMonth + 'T10:00', evaluador: 'enf2@ejemplo.com' }, enfA, rid());
 const audN = r.data.programacion_id;

@@ -34,7 +34,7 @@ var SCHEMA = {
   // Una fila por planta y mes: es la programación y la auditoría misma (AUD_Auditorias quedó sin uso).
   AUD_Programacion: ['programacion_id', 'planta_id', 'periodo', 'fecha', 'responsable_enfermeria', 'responsable_servicios', 'contacto_proveedor', 'estado',
                      'fecha_original', 'programada_en', 'iniciada', 'finalizada', 'finalizada_por', 'resultado', 'hallazgos',
-                     'cancelada', 'cancelada_por', 'motivo_cancelacion', 'recordatorio_previo', 'recordatorio_dia'],
+                     'cancelada', 'cancelada_por', 'motivo_cancelacion', 'recordatorio_previo', 'recordatorio_dia', 'aviso_proveedor'],
   AUD_Auditorias:   ['auditoria_id', 'programacion_id', 'evaluador', 'participante_proveedor', 'inicio', 'fin', 'avance', 'estado'],
   // auditoria_id = programacion_id. Las fotos de cada punto están en TRX_Evidencias (entidad 'auditoria', entidad_id = respuesta_id).
   AUD_Respuestas:   ['respuesta_id', 'auditoria_id', 'punto_id', 'resultado', 'observacion', 'justificacion', 'folio_generado', 'respondido_en', 'respondido_por'],

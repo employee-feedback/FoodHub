@@ -1062,7 +1062,7 @@
       '<div class="field"><label for="m-ho">Hora<span class="req">*</span></label><input id="m-ho" type="time" value="09:00"></div>' +
       '<div class="field wide"><label for="m-ev">Enfermera que la realiza<span class="req">*</span></label><select id="m-ev">' + evalOptions(d.evaluadores, pl, S.me.rol === 'enf' ? S.me.correo : '') + '</select></div>' +
       '<div class="field wide"><label for="m-cp">Persona del comedor que acompaña</label><input id="m-cp" maxlength="120" placeholder="Opcional"></div></div>' +
-      '<p class="muted" style="font-size:12.5px;margin:0">La enfermera recibe un recordatorio el día anterior y el mismo día.</p>', 'Programar', false,
+      '<p class="muted" style="font-size:12.5px;margin:0">La enfermera recibe un recordatorio el día anterior y el mismo día. El supervisor del comedor recibe un aviso el mismo día, 2 horas antes.</p>', 'Programar', false,
       function (rid) {
         var v = function (id) { return document.getElementById(id).value; };
         if (!v('m-fe') || !v('m-ho')) throw { code: 'VALIDATION', message: 'Indica la fecha y la hora.' };

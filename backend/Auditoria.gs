@@ -473,6 +473,16 @@ function scheduleAuditReminders_() {
       if (!hoyProgramada) enqueueAudit_('aud_recordatorio', a.programacion_id, { cuando: 'hoy' });
       updateQuiet_('AUD_Programacion', a.programacion_id, { recordatorio_dia: a.fecha });
     }
+    // Aviso al supervisor del comedor: el mismo día, 2 h antes (si eso cae antes de las 8:00 y la auditoría es
+    // después de las 8:00, a las 8:00). Nunca al programarla, para que la auditoría refleje la operación normal.
+    if (dia === hoy && a.aviso_proveedor !== a.fecha && Date.now() < t) {
+      var desde = t - 2 * 3600e3, ocho = Date.parse(hoy + 'T08:00:00' + now.slice(19));
+      if (desde < ocho && t > ocho) desde = ocho;
+      if (Date.now() >= desde) {
+        enqueueAudit_('aud_aviso_proveedor', a.programacion_id, {});
+        updateQuiet_('AUD_Programacion', a.programacion_id, { aviso_proveedor: a.fecha });
+      }
+    }
   });
 }
 
@@ -497,6 +507,24 @@ function sendAuditNotice_(n) {
     return audMail_(n, { to: to, subject: subject, body: lines.join('\n') + '\n\n' + link,
       htmlBody: '<div style="font-family:Arial,sans-serif;font-size:14px;color:#1F2933;max-width:560px">' + lines.map(function (l) { return '<p style="margin:0 0 10px">' + escHtml_(l) + '</p>'; }).join('') +
         '<p style="margin:20px 0"><a href="' + escHtml_(link) + '" style="background:#087F8C;color:#fff;padding:10px 18px;border-radius:8px;text-decoration:none;font-weight:bold">Abrir la auditoría</a></p></div>' }, []);
+  }
+
+  if (n.plantilla === 'aud_aviso_proveedor') {
+    if (a.estado !== AUD.PRG) return skip('La auditoría ya no está programada.');
+    if (Date.now() >= Date.parse(a.fecha)) return skip('La hora de la auditoría ya pasó.');
+    var sup = contacts_('concesionario', a.planta_id);
+    if (!sup.length) {
+      updateQuiet_('SYS_Notificaciones', n.notificacion_id, { error: 'Falta el correo del concesionario de esa planta en Configuración → Contactos.' });
+      return 'pendiente';
+    }
+    if (MailApp.getRemainingDailyQuota() < sup.length) return 'sin_cuota';
+    var enf = userNames_()[String(a.responsable_enfermeria).toLowerCase()] || 'Enfermería';
+    var hora = String(a.fecha).slice(11, 16);
+    var av = ['Hoy a las ' + hora + ' se realizará la auditoría mensual del comedor de ' + planta + '.',
+      'La realizará ' + enf + ' (Enfermería). Por favor asigna a una persona del comedor para que la acompañe en el recorrido.',
+      'Este aviso es solo informativo; no necesitas responderlo.'];
+    return audMail_(n, { to: sup.join(','), subject: 'FoodHub · Auditoría del comedor de ' + planta + ' hoy a las ' + hora, body: av.join('\n\n'),
+      htmlBody: '<div style="font-family:Arial,sans-serif;font-size:14px;color:#1F2933;max-width:560px">' + av.map(function (l) { return '<p style="margin:0 0 10px">' + escHtml_(l) + '</p>'; }).join('') + '</div>' }, []);
   }
 
   if (n.plantilla === 'hallazgos') {

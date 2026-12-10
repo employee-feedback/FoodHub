@@ -109,6 +109,15 @@ Agrega el calendario de auditorías, la captura en tablet con fotos, la califica
 
 Quién hace qué: Enfermería programa y realiza la auditoría; Servicios la consulta y es quien puede corregir una auditoría finalizada (con motivo). El administrador puede todo.
 
+### Actualización 0.7.2: aviso al supervisor del comedor y periodo como texto
+
+- 0.7.1: el mes de la auditoría (aaaa-mm) se guarda como texto; Sheets lo convertía a fecha y la auditoría no aparecía en el calendario.
+- 0.7.2: el mismo día de la auditoría, 2 horas antes (o a las 8:00 si la auditoría es más tarde y las 2 horas caen antes), se avisa al correo del concesionario de esa planta (Configuración → Contactos) para que asigne a alguien que acompañe. No se avisa al programarla.
+
+1. **Reemplaza** `Auditoria.gs`, `Config.gs`, `Db.gs` y `Schema.gs`.
+2. Ejecuta `setup`: debe aparecer **Columnas agregadas en AUD_Programacion** (`aviso_proveedor`).
+3. **Nueva versión.** La URL `/exec` debe decir `"version":"0.7.2"`.
+
 ## Reglas de seguridad
 
 - No compartas la hoja **FoodHub – Base de datos** ni la carpeta **FoodHub – Evidencias** con nadie. Quien pueda editarla se salta las validaciones y la bitácora.
