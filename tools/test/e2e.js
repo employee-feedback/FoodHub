@@ -196,7 +196,7 @@ const check = (n, c) => { if (c) { pass++; console.log('  ok   ' + n); } else { 
   await dk.click('a.btn.pri[href^="#seguimiento/"]');
   await dk.waitForSelector('.tl');
   await dk.waitForSelector('.thumbs img');
-  check('el detalle muestra la foto a través de FoodHub', true);
+  check('el detalle muestra la foto a través de Food Track', true);
   check('Enfermería ve Cerrar y Cancelar, no Reclasificar', !!(await dk.$('[data-act="cerrar"]')) && !(await dk.$('[data-act="reclasificar"]')) && !!(await dk.$('[data-act="cancelar"]')));
   await dk.click('[data-act="afectacion"]');
   await dk.waitForSelector('#m-pr');
@@ -442,7 +442,7 @@ const check = (n, c) => { if (c) { pass++; console.log('  ok   ' + n); } else { 
   await ad.emulateMedia({ media: 'screen' });
   const [xdl] = await Promise.all([ad.waitForEvent('download'), ad.click('#r-xls')]);
   await xdl.saveAs('/tmp/claude-0/e2e_reporte.xlsx');
-  check('descarga el Excel', /FoodHub_reporte_\d{4}-\d{2}_Todas_las_plantas\.xlsx/.test(xdl.suggestedFilename()));
+  check('descarga el Excel', /FoodTrack_reporte_\d{4}-\d{2}_Todas_las_plantas\.xlsx/.test(xdl.suggestedFilename()));
   await ad.selectOption('#plant-sel', 'PLT-JUV');
   await ad.waitForFunction(() => document.querySelectorAll('.rdoc h3.rplant').length === 1);
   check('con una planta elegida el reporte es solo de esa planta', /Juventud/.test(await ad.textContent('.rdoc .rh h2')));

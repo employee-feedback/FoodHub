@@ -37,7 +37,7 @@ p{margin:0}
 .app.mini{grid-template-columns:var(--side-rail) minmax(0,1fr)}
 .side{background:var(--navy);color:var(--navy-fg);display:flex;flex-direction:column;position:sticky;top:0;height:100vh;padding:16px 12px;padding-left:max(12px,env(safe-area-inset-left,0px));z-index:20;overflow:hidden}
 .brand{display:flex;align-items:center;gap:12px;padding:4px 6px 20px;min-height:56px}
-.brand .mark{width:38px;height:38px;border-radius:10px;background:linear-gradient(135deg,var(--teal),var(--blue));color:#fff;display:grid;place-items:center;flex:none}
+.brand .mark{width:38px;height:38px;border-radius:10px;background:#fff;padding:4px;display:grid;place-items:center;flex:none}
 .brand .txt{display:flex;flex-direction:column;min-width:0}
 .brand b{color:#fff;font-size:17px;font-weight:700;letter-spacing:-.01em;line-height:1.2}
 .brand small{font-size:11.5px;color:var(--navy-fg);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -402,7 +402,7 @@ table.ev{min-width:440px}
 /* ---------- página del concesionario ---------- */
 .pv-top{background:var(--navy);color:#fff}
 .pv-top .in{max-width:880px;margin:0 auto;padding:14px 16px;display:flex;align-items:center;gap:12px}
-.pv-top .mark{width:34px;height:34px;border-radius:9px;background:linear-gradient(135deg,var(--teal),var(--blue));display:grid;place-items:center}
+.pv-top .mark{width:34px;height:34px;border-radius:9px;background:#fff;padding:4px;display:grid;place-items:center}
 .pv-top b{font-size:16px}
 .pv-top small{display:block;color:var(--navy-fg);font-size:12px}
 .pv{max-width:880px;margin:0 auto;padding:24px 16px 48px;display:flex;flex-direction:column;gap:16px}
@@ -529,3 +529,8 @@ td details summary{cursor:pointer;color:var(--blue);margin-top:4px}
 .rt-sm{table-layout:fixed}
 .rt-sm th,.rt-sm td{overflow-wrap:anywhere;hyphens:auto}
 .rt th{white-space:normal;vertical-align:bottom}
+
+/* Logo Food Track */
+.mark img{width:100%;height:100%;object-fit:contain;display:block}
+.logo-full{height:44px;width:auto;display:block}
+.rep-logo{height:22px;width:auto;vertical-align:middle;margin-right:6px}

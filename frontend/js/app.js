@@ -30,7 +30,7 @@
   // ---------------- arranque ----------------
   function start() {
     if (/PEGAR_AQUI/.test(CFG.API_URL)) {
-      root('<div class="login"><div class="l-main"><div class="card"><h1>FoodHub</h1><div class="alert">' + I('triangle-alert', 18) + '<span>La aplicación no está configurada. Falta la dirección del servidor en config.js.</span></div></div></div></div>');
+      root('<div class="login"><div class="l-main"><div class="card"><h1>Food Track</h1><div class="alert">' + I('triangle-alert', 18) + '<span>La aplicación no está configurada. Falta la dirección del servidor en config.js.</span></div></div></div></div>');
       return;
     }
     var s = FH.Session.get();
@@ -47,12 +47,12 @@
 
   // ---------------- inicio de sesión (código por correo) ----------------
   var L = { correo: '' };
-  function brandMark(size) { return '<span class="mark">' + I('utensils', size || 20) + '</span>'; }
+  function brandMark() { return '<span class="mark"><img src="img/icono.png" alt=""></span>'; }
   function loginShell(inner, msg) {
-    root('<div class="login"><aside class="l-side"><div class="brand">' + brandMark() + '<div class="txt"><b>FoodHub</b><small>Evaluación del servicio de comedor</small></div></div>' +
+    root('<div class="login"><aside class="l-side"><div class="brand">' + brandMark() + '<div class="txt"><b>Food Track</b><small>Evaluación del servicio de comedor</small></div></div>' +
       '<div><h2>Seguimiento del servicio de comedor en las cuatro plantas.</h2><p>Incidencias, auditorías mensuales y evaluación del proveedor en un solo lugar.</p></div>' +
       '<ul class="l-list"><li>' + I('map-pin', 18) + 'Cantera · Barrancas · Juventud · Américas</li><li>' + I('shield-check', 18) + 'Acceso solo para personal autorizado</li></ul></aside>' +
-      '<main class="l-main"><div class="card"><div class="brand l-brand-m" style="padding:0">' + brandMark() + '<div class="txt"><b style="color:var(--navy)">FoodHub</b><small style="color:var(--muted)">Evaluación del servicio de comedor</small></div></div>' +
+      '<main class="l-main"><div class="card"><div class="brand l-brand-m" style="padding:0"><img class="logo-full" src="img/logo.png" alt="Food Track"></div>' +
       (msg ? '<div class="alert" role="alert">' + I('circle-alert', 18) + '<span>' + esc(msg) + '</span></div>' : '') + inner +
       '<p class="muted" style="font-size:12.5px">Solo pueden entrar los correos dados de alta por el administrador. El proveedor responde desde el enlace que recibe por correo.</p>' +
       '</div></main></div>');
@@ -126,14 +126,14 @@
     var item = function (n) { return '<a href="#' + n[0] + '" class="' + (v === n[0] ? 'on' : '') + '"' + (v === n[0] ? ' aria-current="page"' : '') + ' title="' + n[1] + '">' + I(n[2], 20) + '<span>' + n[1] + '</span></a>'; };
     var main = nav.filter(function (n) { return n[0] !== 'configuracion'; }), admin = nav.filter(function (n) { return n[0] === 'configuracion'; });
     root('<div class="app' + (mini ? ' mini' : '') + '" id="app"><aside class="side" aria-label="Navegación principal">' +
-      '<div class="brand">' + brandMark() + '<div class="txt"><b>FoodHub</b><small>Evaluación de comedor</small></div></div>' +
+      '<div class="brand">' + brandMark() + '<div class="txt"><b>Food Track</b><small>Evaluación de comedor</small></div></div>' +
       '<nav class="nav"><div class="sec-t">Operación</div>' + main.map(item).join('') + (admin.length ? '<div class="sec-t">Administración</div>' + admin.map(item).join('') : '') + '</nav>' +
       '<div class="side-foot"><button class="collapse" id="nav-toggle" type="button" aria-label="' + (mini ? 'Expandir menú' : 'Contraer menú') + '">' + I(mini ? 'panel-left-open' : 'panel-left-close', 20) + '<span>' + (mini ? 'Expandir menú' : 'Contraer menú') + '</span></button>' +
       '<div class="me"><span class="avatar" aria-hidden="true">' + esc(initials(who)) + '</span><div class="who"><b>' + esc(who) + '</b><span>' + esc(S.me.rol_nombre) + '</span></div>' +
       '<a href="#" id="logout" class="iconbtn" title="Cerrar sesión" aria-label="Cerrar sesión">' + I('log-out', 18) + '</a></div></div></aside>' +
       '<div class="scrim" id="scrim"></div>' +
       '<div class="main"><header class="top"><button class="iconbtn menu-btn" id="menu-btn" type="button" aria-label="Abrir menú">' + I('menu', 22) + '</button>' +
-      '<div class="title"><span class="crumb">FoodHub</span><b>' + esc(navItem(v)[1]) + '</b></div><div class="tools">' + plantPicker() +
+      '<div class="title"><span class="crumb">Food Track</span><b>' + esc(navItem(v)[1]) + '</b></div><div class="tools">' + plantPicker() +
       '<div class="profile"><button type="button" id="prof-btn" aria-haspopup="true" aria-expanded="false"><span class="avatar">' + esc(initials(who)) + '</span><span class="pname"><b>' + esc(who) + '</b><span>' + esc(S.me.rol_nombre) + '</span></span>' + I('chevron-down', 16) + '</button>' +
       '<div class="pop" id="prof-pop" hidden><div class="phead"><span class="avatar">' + esc(initials(who)) + '</span><div><b>' + esc(who) + '</b><span>' + esc(S.me.correo) + '</span></div></div>' +
       '<dl><dt>Rol</dt><dd>' + esc(S.me.rol_nombre) + '</dd><dt>Plantas</dt><dd>' + esc(plantsLabel()) + '</dd><dt>Sesión</dt><dd>' + (s.recordar ? 'Equipo recordado 30 días' : '6 horas') + '</dd></dl>' +
@@ -613,7 +613,7 @@
       '<p class="muted">' + esc(tipoOf(w.tipo).nombre) + ' · ' + esc(plantName(w.pl)) + ' · ' + esc(fmtDate(w.det)) + '</p>' +
       (w.files.length && !bad.length ? '<p class="muted">' + w.files.length + (w.files.length === 1 ? ' archivo adjunto.' : ' archivos adjuntos.') + '</p>' : '') +
       (bad.length ? '<div class="note warn" style="text-align:left">' + I('triangle-alert', 18) + '<div><b>' + bad.length + (bad.length === 1 ? ' archivo no se subió' : ' archivos no se subieron') + '</b>Puedes agregarlos desde el detalle del folio. ' + esc(bad[0].error || '') + '</div></div>' : '') +
-      '<div class="note" style="text-align:left">' + I('info', 18) + '<div><b>Aviso al concesionario</b>FoodHub enviará el aviso por correo al comedor de esta planta en los próximos minutos. Puedes ver el estado del envío en el detalle del folio.</div></div>' +
+      '<div class="note" style="text-align:left">' + I('info', 18) + '<div><b>Aviso al concesionario</b>Food Track enviará el aviso por correo al comedor de esta planta en los próximos minutos. Puedes ver el estado del envío en el detalle del folio.</div></div>' +
       '<div class="row" style="justify-content:center"><a class="btn pri" href="#seguimiento/' + encodeURIComponent(w.folio) + '">' + I('file-text', 18) + 'Ver detalle</a>' +
       '<button class="btn" id="n-again" type="button">' + I('circle-plus', 18) + 'Registrar otra</button></div></div>');
     $('#n-again').onclick = function () { var pl = w.pl; S.wiz = newWiz(); S.wiz.pl = pl; viewNueva(); };
@@ -680,7 +680,7 @@
     var csv = '﻿' + lines.map(function (l) { return l.map(cell).join(','); }).join('\r\n');
     var a = document.createElement('a');
     a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
-    a.download = 'FoodHub_incidencias_' + isoDay(new Date()) + '.csv';
+    a.download = 'FoodTrack_incidencias_' + isoDay(new Date()) + '.csv';
     document.body.appendChild(a); a.click(); a.remove();
     setTimeout(function () { URL.revokeObjectURL(a.href); }, 2000);
   }
@@ -693,7 +693,7 @@
     'solucion.aceptada': 'Validó la solución y cerró', 'solucion.rechazada': 'No aceptó la solución', aviso: 'Correo enviado', enlace: 'Pidió enlace nuevo para el concesionario' };
   var AVISO = { nuevo: 'Aviso de la incidencia al concesionario', recordatorio_respuesta: 'Recordatorio por falta de respuesta', recordatorio_compromiso: 'Recordatorio de la fecha compromiso',
     respuesta_coordinador: 'Aviso de la respuesta al coordinador', prorroga_resultado: 'Resultado de la prórroga', validacion_resultado: 'Resultado de la validación', cerrada: 'Aviso de cierre', enlace_nuevo: 'Enlace nuevo' };
-  function actorName(a) { return a === 'concesionario' ? 'Concesionario' : a === 'sistema' ? 'FoodHub' : a; }
+  function actorName(a) { return a === 'concesionario' ? 'Concesionario' : a === 'sistema' ? 'Food Track' : a; }
   var CAMPO = { faltantes: 'Faltantes', comensales_afectados: 'Comensales afectados', tipo_id: 'Tipo', estado: 'Estado', fecha_compromiso: 'Fecha compromiso' };
   /** Tarjeta del concesionario: aviso, respuesta, compromisos y solución. */
   function provCard(d) {
@@ -1569,7 +1569,7 @@
   }
   function repDoc(d) {
     var multi = d.plantas.length > 1;
-    var out = '<header class="rh"><div><span class="rk">FoodHub · Reporte mensual del servicio de comedor</span><h2>' + esc(repTitle(d)) + ' · ' + esc(perLabel(d.periodo)) + '</h2></div>' +
+    var out = '<header class="rh"><div><span class="rk"><img class="rep-logo" src="img/logo.png" alt="Food Track"> Reporte mensual del servicio de comedor</span><h2>' + esc(repTitle(d)) + ' · ' + esc(perLabel(d.periodo)) + '</h2></div>' +
       '<div class="rmeta">Generado el ' + esc(fmtDate(d.generado)) + '<br>por ' + esc(d.generado_por) + '</div></header>';
     out += '<section><h3>Cómo se calcula</h3><p class="rsmall">Seis grupos con los pesos del formato de evaluación (25/20/20/15/10/10). Incidencias: % de días de operación sin ese tipo de falla (cuentan aunque ya estén cerradas). ' +
       'Auditoría: Cumple ÷ (Cumple + No cumple) por sección. Encuesta: % de respuestas con 4 o 5 y % sin queja de sabor, porción o temperatura. Clasificación: Excelente ≥ 90 %, Satisfactorio ≥ 80 %, Requiere mejora ≥ 70 %, Crítico &lt; 70 %. ' +
@@ -1648,7 +1648,7 @@
     ]);
     var a = document.createElement('a');
     a.href = URL.createObjectURL(blob);
-    a.download = 'FoodHub_reporte_' + d.periodo + '_' + repTitle(d).replace(/\s+/g, '_') + '.xlsx';
+    a.download = 'FoodTrack_reporte_' + d.periodo + '_' + repTitle(d).replace(/\s+/g, '_') + '.xlsx';
     document.body.appendChild(a); a.click(); setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
     toast('Excel descargado');
   }
@@ -1808,8 +1808,8 @@
   function cfgEncuesta() {
     FH.call('admin.enc.status').then(function (st) {
       var last = st.sincronizaciones[0];
-      $('#cfg').innerHTML = '<h2>Encuesta de satisfacción</h2><p class="muted" style="margin:0">FoodHub lee la hoja de la encuesta cada hora, solo para lectura: nunca la modifica. ' +
-        'La hoja debe estar compartida como Lector con la cuenta de FoodHub.</p>' +
+      $('#cfg').innerHTML = '<h2>Encuesta de satisfacción</h2><p class="muted" style="margin:0">Food Track lee la hoja de la encuesta cada hora, solo para lectura: nunca la modifica. ' +
+        'La hoja debe estar compartida como Lector con la cuenta de Food Track.</p>' +
         '<form id="ef" class="form" novalidate><div class="field wide"><label for="e-id">ID o dirección de la hoja</label><input id="e-id" type="text" autocomplete="off" value="' + esc(st.hoja_id) + '" placeholder="https://docs.google.com/spreadsheets/d/…"></div>' +
         '<div class="field"><label for="e-tab">Pestaña</label><input id="e-tab" type="text" value="' + esc(st.pestana) + '"></div>' +
         '<div class="field"><label for="e-de">Leer respuestas desde</label><input id="e-de" type="date" value="' + esc(st.hoja_id ? st.desde : nowLocal().slice(0, 8) + '01') + '">' +
