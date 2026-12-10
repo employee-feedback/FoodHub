@@ -431,6 +431,23 @@ const check = (n, c) => { if (c) { pass++; console.log('  ok   ' + n); } else { 
   check('histórico por planta', /Mes/.test(await ad.textContent('#e-body table')));
   check('evaluación sin desplazamiento horizontal', !(await ad.evaluate(() => document.documentElement.scrollWidth > innerWidth)));
 
+  console.log('Reportes: PDF y Excel');
+  await ad.goto(base + '#reportes');
+  await ad.waitForSelector('.rdoc .rh');
+  check('reporte de todas las plantas con resumen y una sección por planta', (await ad.$$('.rdoc h3.rplant')).length === 4 && /Resumen de las plantas/.test(await ad.textContent('.rdoc')));
+  await ad.screenshot({ path: '/tmp/claude-0/e2e_reporte.png', fullPage: true });
+  await ad.emulateMedia({ media: 'print' });
+  check('al imprimir solo sale el reporte', await ad.evaluate(() => getComputedStyle(document.querySelector('.side')).display === 'none' && getComputedStyle(document.querySelector('#r-ctl')).display === 'none'));
+  await ad.pdf({ path: '/tmp/claude-0/e2e_reporte.pdf', format: 'Letter' });
+  await ad.emulateMedia({ media: 'screen' });
+  const [xdl] = await Promise.all([ad.waitForEvent('download'), ad.click('#r-xls')]);
+  await xdl.saveAs('/tmp/claude-0/e2e_reporte.xlsx');
+  check('descarga el Excel', /FoodHub_reporte_\d{4}-\d{2}_Todas_las_plantas\.xlsx/.test(xdl.suggestedFilename()));
+  await ad.selectOption('#plant-sel', 'PLT-JUV');
+  await ad.waitForFunction(() => document.querySelectorAll('.rdoc h3.rplant').length === 1);
+  check('con una planta elegida el reporte es solo de esa planta', /Juventud/.test(await ad.textContent('.rdoc .rh h2')));
+  await ad.selectOption('#plant-sel', '');
+
   console.log('Correo no autorizado');
   const x = await page(400);
   await x.goto(base);

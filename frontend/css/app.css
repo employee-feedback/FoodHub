@@ -496,3 +496,36 @@ td details summary{cursor:pointer;color:var(--blue);margin-top:4px}
 .acard .pill{align-self:flex-start}
 .note{font-size:12.5px;margin:0}
 .note .ic,.es-main .ic,.kv .ic{display:inline-block;vertical-align:-2px}
+
+/* Reportes */
+.rdoc{background:#fff;border:1px solid var(--line);border-radius:var(--r);padding:28px 32px;font-size:13px;color:#1F2933}
+.rdoc .rh{display:flex;justify-content:space-between;gap:16px;border-bottom:2px solid var(--navy);padding-bottom:12px;margin-bottom:14px}
+.rdoc .rh h2{margin:4px 0 0;font-size:20px;color:var(--navy)}
+.rdoc .rk{font-size:11.5px;text-transform:uppercase;letter-spacing:.06em;color:var(--teal);font-weight:600}
+.rdoc .rmeta{font-size:11.5px;color:var(--muted);text-align:right}
+.rdoc h3{font-size:15px;color:var(--navy);margin:16px 0 8px}
+.rdoc h3.rplant{font-size:18px;border-bottom:1px solid var(--line);padding-bottom:6px}
+.rdoc h4{font-size:13px;color:var(--navy);margin:14px 0 6px}
+.rdoc .rsmall{font-size:12px;margin:0 0 6px;line-height:1.5}
+.rdoc .rsum{display:flex;gap:24px;align-items:center;margin:8px 0 12px}
+.rdoc .rsum>div{display:flex;flex-direction:column}
+.rdoc .rbig{font-size:34px;font-weight:700;color:var(--navy);line-height:1}
+.rdoc .rsum ul{margin:0;padding-left:18px;font-size:12.5px}
+.rdoc .rlist{margin:0 0 6px;padding-left:18px;font-size:12px}
+.rt{width:100%;border-collapse:collapse;font-size:12px;margin:4px 0 8px}
+.rt th{background:var(--navy);color:#fff;text-align:left;padding:6px 8px;font-weight:600}
+.rt td{border-bottom:1px solid var(--line);padding:6px 8px;vertical-align:top}
+.rt-sm td,.rt-sm th{padding:4px 6px;font-size:11.5px}
+@media print{
+  @page{size:letter;margin:12mm}
+  body{background:#fff}
+  .side,.top,.scrim,.head,.no-print,.toast{display:none!important}
+  .app,.main,#view{display:block!important;margin:0!important;padding:0!important;max-width:none!important}
+  .rdoc{border:0;padding:0}
+  .rdoc section.pb{break-before:page}
+  .rt th{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  .rt tr{break-inside:avoid}
+}
+.rt-sm{table-layout:fixed}
+.rt-sm th,.rt-sm td{overflow-wrap:anywhere;hyphens:auto}
+.rt th{white-space:normal;vertical-align:bottom}

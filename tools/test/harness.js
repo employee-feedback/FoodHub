@@ -783,6 +783,16 @@ check('la reabierta a propósito no se vuelve a cerrar sola', evaRows.some(x => 
 r = call('eva.history', {}, admZ);
 check('histórico: meses desde que hay datos, con promedios por semestre y año', r.ok && r.data.meses.includes(perA) && r.data.rows.length === 4 && r.data.rows.find(x => x.planta_id === 'PLT-JUV').meses.some(m => m.periodo === perA && m.estado === 'Reabierta') && r.data.rows[0].resumen.length >= 1, r.data.meses);
 
+console.log('Reportes');
+r = call('rep.month', { periodo: perA }, enfE);
+check('reporte del mes con solo las plantas del usuario', r.ok && r.data.plantas.slice().sort().join() === 'PLT-BAR,PLT-JUV' && r.data.evaluaciones.length === 2 && !!r.data.todas, r.error || r.data.plantas);
+check('trae incidencias, hallazgos, auditorías y encuesta del mes, sin canceladas', r.data.incidencias.length > 0 && Array.isArray(r.data.hallazgos) && r.data.auditorias.length > 0 &&
+  r.data.encuesta.length > 0 && r.data.incidencias.every(x => x.estado !== 'Cancelada' && x.dia.slice(0, 7) === perA), [r.data.incidencias.length, r.data.hallazgos.length, r.data.auditorias.length, r.data.encuesta.length]);
+r = call('rep.month', { periodo: perA, planta_id: 'PLT-CAN' }, enfE);
+check('no da el reporte de una planta ajena', !r.ok && r.error.code === 'NOT_FOUND');
+r = call('rep.month', { periodo: perA, planta_id: 'PLT-JUV' }, admZ);
+check('reporte de una sola planta', r.ok && r.data.plantas.join() === 'PLT-JUV' && r.data.todas === null && r.data.encuesta.every(x => x.planta_id === 'PLT-JUV'));
+
 console.log('Encuesta: solo desde una fecha y miles de filas');
 const big = ctx.SpreadsheetApp.create('Encuesta grande');
 const bigS = big.insertSheet('Respuestas');

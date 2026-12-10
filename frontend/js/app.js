@@ -175,7 +175,7 @@
     inicio: viewInicio,
     nueva: viewNueva,
     seguimiento: viewSeguimiento,
-    auditoria: viewAuditoria, calendario: viewCalendario, evaluacion: viewEvaluacion, reportes: soon,
+    auditoria: viewAuditoria, calendario: viewCalendario, evaluacion: viewEvaluacion, reportes: viewReportes,
     configuracion: viewConfig
   };
 
@@ -1537,6 +1537,120 @@
         }).join('');
       $$('[data-per]').forEach(function (b) { b.onclick = function (e) { e.preventDefault(); S.evaPer = b.dataset.per; S.evaTab = 'mes'; location.hash = '#evaluacion'; viewEvaluacion('evaluacion', ''); }; });
     }).catch(function (e) { if ($('#e-body')) $('#e-body').innerHTML = '<p class="err">' + esc(e.message) + '</p>'; });
+  }
+
+  // ---------------- reportes ----------------
+  function viewReportes() {
+    view(head('Reportes', 'Reporte mensual del servicio de comedor: imprímelo o guárdalo en PDF, o descárgalo en Excel') +
+      '<div id="r-ctl" class="no-print"></div><div id="r-doc" class="rdoc"><div class="loading">Cargando…</div></div>');
+    var per = S.repPer || S.evaPer || '';
+    FH.call('rep.month', { periodo: per, planta_id: S.plant || '' }).then(function (d) {
+      S.repPer = d.periodo; S.rep = d;
+      if (!$('#r-doc')) return;
+      var actual = nowLocal().slice(0, 7);
+      $('#r-ctl').innerHTML = '<div class="row" style="justify-content:space-between;flex-wrap:wrap;gap:12px">' + monthNav(d.periodo, actual) +
+        '<div class="row"><button class="btn pri" type="button" id="r-pdf">' + I('file-text', 18) + 'Imprimir o guardar PDF</button>' +
+        '<button class="btn" type="button" id="r-xls">' + I('download', 18) + 'Descargar Excel</button></div></div>' +
+        '<p class="muted note">' + I('info', 14) + ' Usa el selector de planta de arriba para una planta o las cuatro. En la ventana de impresión elige "Guardar como PDF". Incluye comentarios de la encuesta: es un reporte interno.</p>';
+      $('#m-prev').onclick = function () { S.repPer = perShift(d.periodo, -1); viewReportes(); };
+      $('#m-next').onclick = function () { if (d.periodo < actual) { S.repPer = perShift(d.periodo, 1); viewReportes(); } };
+      if (d.periodo >= actual) $('#m-next').disabled = true;
+      var t = $('#m-today'); if (t) t.onclick = function () { S.repPer = actual; viewReportes(); };
+      $('#r-pdf').onclick = function () { window.print(); };
+      $('#r-xls').onclick = function () { repExcel(d); };
+      $('#r-doc').innerHTML = repDoc(d);
+    }).catch(function (e) { if ($('#r-doc')) $('#r-doc').innerHTML = '<p class="err">' + esc(e.message) + '</p>'; });
+  }
+
+  function repTitle(d) { return d.plantas.length > 1 ? 'Todas las plantas' : plantName(d.plantas[0]); }
+  function repTable(h, rows, cls) {
+    return '<table class="rt' + (cls ? ' ' + cls : '') + '"><thead><tr>' + h.map(function (x) { return '<th>' + x + '</th>'; }).join('') + '</tr></thead><tbody>' +
+      (rows.length ? rows.map(function (r) { return '<tr>' + r.map(function (c) { return '<td>' + c + '</td>'; }).join('') + '</tr>'; }).join('') : '<tr><td colspan="' + h.length + '" class="muted">Sin registros</td></tr>') + '</tbody></table>';
+  }
+  function repDoc(d) {
+    var multi = d.plantas.length > 1;
+    var out = '<header class="rh"><div><span class="rk">FoodHub · Reporte mensual del servicio de comedor</span><h2>' + esc(repTitle(d)) + ' · ' + esc(perLabel(d.periodo)) + '</h2></div>' +
+      '<div class="rmeta">Generado el ' + esc(fmtDate(d.generado)) + '<br>por ' + esc(d.generado_por) + '</div></header>';
+    out += '<section><h3>Cómo se calcula</h3><p class="rsmall">Seis grupos con los pesos del formato de evaluación (25/20/20/15/10/10). Incidencias: % de días de operación sin ese tipo de falla (cuentan aunque ya estén cerradas). ' +
+      'Auditoría: Cumple ÷ (Cumple + No cumple) por sección. Encuesta: % de respuestas con 4 o 5 y % sin queja de sabor, porción o temperatura. Clasificación: Excelente ≥ 90 %, Satisfactorio ≥ 80 %, Requiere mejora ≥ 70 %, Crítico &lt; 70 %. ' +
+      'Con comensales sin comida o intoxicación en el mes: plan de acción obligatorio y máximo Satisfactorio.</p></section>';
+    if (multi && d.todas) {
+      out += '<section><h3>Resumen de las plantas</h3>' + repTable(['Planta', 'Calificación', 'Clasificación', 'Estado', 'Plan de acción'].concat(d.evaluaciones[0].grupos.map(function (g) { return esc(g.nombre) + ' (' + g.peso + ' %)'; })),
+        d.evaluaciones.map(function (e) {
+          return ['<b>' + esc(plantName(e.planta_id)) + '</b>', '<b>' + esc(pctTxt(e.global)) + '</b>', esc(e.clasificacion || 'Sin dato') + ((e.faltan || []).length ? ' (incompleta)' : ''), esc(e.estado), e.plan_accion ? 'Sí' : 'No']
+            .concat(e.grupos.map(function (g) { return esc(pctTxt(g.pct)); }));
+        }).concat([['<b>Promedio</b>', '<b>' + esc(pctTxt(d.todas.global)) + '</b>', esc(d.todas.clasificacion || ''), '', d.todas.plan_accion + ' de ' + d.evaluaciones.length]
+          .concat(d.todas.grupos.map(function (g) { return '<b>' + esc(pctTxt(g.pct)) + '</b>'; }))]), 'rt-sm') + '</section>';
+    }
+    d.evaluaciones.forEach(function (e, ix) {
+      var pid = e.planta_id;
+      var inc = d.incidencias.filter(function (r) { return r.planta_id === pid; });
+      var hz = d.hallazgos.filter(function (r) { return r.planta_id === pid; });
+      var au = d.auditorias.filter(function (r) { return r.planta_id === pid && r.estado !== 'Cancelada'; })[0];
+      var porTipo = {};
+      inc.forEach(function (r) { var k = r.tipo; porTipo[k] = porTipo[k] || { n: 0, dias: {}, com: 0 }; porTipo[k].n++; porTipo[k].dias[r.dia] = 1; porTipo[k].com += r.comensales; });
+      var enc = e.encuesta || {};
+      out += '<section class="' + (multi || ix ? 'pb' : '') + '"><h3 class="rplant">' + esc(plantName(pid)) + '</h3>' +
+        '<div class="rsum"><div><span class="rbig">' + esc(pctTxt(e.global)) + '</span><b>' + esc(e.clasificacion || 'Sin dato') + '</b></div><ul>' +
+        '<li>Estado: ' + esc(e.estado) + (e.mes_completo ? '' : ' (al ' + esc(fmtDay(e.hasta)) + ')') + '</li>' +
+        '<li>' + e.dias_operacion + ' días de operación' + (e.dias_fin_semana ? ', ' + e.dias_fin_semana + ' de fin de semana' : '') + '</li>' +
+        ((e.faltan || []).length ? '<li><b>Incompleta:</b> falta ' + esc(e.faltan.join(' y ')) + '</li>' : '') +
+        (e.plan_accion ? '<li><b>Plan de acción obligatorio</b> por ' + e.criticas.map(function (c) { return esc(c.folio); }).join(', ') + '</li>' : '') +
+        (e.tope_critico ? '<li>Clasificación limitada a Satisfactorio por evento crítico</li>' : '') + '</ul></div>' +
+        repTable(['Grupo', 'Peso', 'Resultado', 'Indicadores'], e.grupos.map(function (g) {
+          return ['<b>' + esc(g.nombre) + '</b>', g.peso + ' %', '<b>' + esc(pctTxt(g.pct)) + '</b>', g.indicadores.map(function (i) { return esc(i.nombre) + ': <b>' + esc(pctTxt(i.valor)) + '</b> <span class="muted">(' + esc(i.detalle) + ')</span>'; }).join('<br>')];
+        })) +
+        '<h4>Incidencias del mes (' + inc.length + ')</h4>' + repTable(['Tipo', 'Incidencias', 'Días con incidencia', 'Comensales afectados'], Object.keys(porTipo).sort().map(function (k) {
+          return [esc(k), porTipo[k].n, Object.keys(porTipo[k].dias).length, porTipo[k].com];
+        }), 'rt-sm') +
+        '<h4>Auditoría mensual</h4>' + (au ? '<p class="rsmall">' + esc(au.estado) + ' · ' + esc(fmtDate(au.fecha)) + ' · ' + esc(au.evaluador || '') + (au.total !== null && au.total !== undefined ? ' · <b>' + esc(pctTxt(au.total)) + '</b>' : '') + ' · ' + au.hallazgos + ' hallazgos</p>' : '<p class="rsmall">Sin auditoría en el mes.</p>') +
+        (hz.length ? repTable(['Folio', 'Sección', 'Punto', 'Estado', 'Fecha compromiso'], hz.map(function (h) { return [esc(h.folio), esc(h.seccion), esc(h.punto), esc(h.estado), esc(h.fecha_compromiso ? fmtDay(String(h.fecha_compromiso).slice(0, 10)) : '—')]; }), 'rt-sm') : '') +
+        '<h4>Encuesta</h4>' + (enc.respuestas ? '<p class="rsmall">' + enc.respuestas + ' respuestas · promedio ' + esc(enc.promedio) + ' de 5 · ' + Math.round(enc.positivas / enc.respuestas * 1000) / 10 + ' % con 4 o 5 · motivos: ' +
+          enc.motivos.slice(0, 6).map(function (m) { return esc(m.motivo) + ' ' + m.total; }).join(', ') + '</p>' +
+          (enc.comentarios_mejorar.length ? '<p class="rsmall"><b>Comentarios a mejorar:</b></p><ul class="rlist">' + enc.comentarios_mejorar.slice(0, 8).map(function (c) { return '<li>' + c.calificacion + '/5 · ' + esc(fmtDay(String(c.fecha).slice(0, 10))) + ': ' + esc(c.comentario) + '</li>'; }).join('') + '</ul>' : '')
+          : '<p class="rsmall">Sin respuestas en el mes.</p>') +
+        '<h4>Datos informativos (no suman)</h4><p class="rsmall">Comensales afectados: ' + e.informativo.comensales_afectados + ' · Quejas de comensal: ' + e.informativo.quejas_comensal +
+        ' · Compromisos cumplidos a tiempo: ' + (e.informativo.compromisos ? e.informativo.compromisos_a_tiempo + ' de ' + e.informativo.compromisos : '—') + ' · Compromisos vencidos: ' + e.informativo.compromisos_vencidos +
+        ' · Horas a la primera respuesta: ' + (e.informativo.horas_primera_respuesta === null ? '—' : e.informativo.horas_primera_respuesta) + '</p></section>';
+    });
+    return out;
+  }
+
+  function repExcel(d) {
+    var pn = function (id) { return plantName(id); };
+    var num = function (v) { return v === null || v === undefined || v === '' ? '' : Number(v); };
+    var day = function (v) { return v ? String(v).slice(0, 10) : ''; };
+    var dt = function (v) { return v ? String(v).slice(0, 16).replace('T', ' ') : ''; };
+    var grupos = d.evaluaciones.length ? d.evaluaciones[0].grupos : [];
+    var resumen = [['Planta', 'Mes', 'Calificación (%)', 'Clasificación', 'Estado', 'Incompleta (falta)', 'Plan de acción', 'Días de operación'].concat(grupos.map(function (g) { return g.nombre + ' (' + g.peso + ' %)'; }))]
+      .concat(d.evaluaciones.map(function (e) {
+        return [pn(e.planta_id), d.periodo, num(e.global), e.clasificacion || 'Sin dato', e.estado, (e.faltan || []).join(', '), e.plan_accion ? 'Sí' : 'No', e.dias_operacion]
+          .concat(e.grupos.map(function (g) { return num(g.pct); }));
+      }));
+    if (d.todas) resumen.push(['Promedio de las plantas', d.periodo, num(d.todas.global), d.todas.clasificacion || '', '', '', d.todas.plan_accion + ' con plan', ''].concat(d.todas.grupos.map(function (g) { return num(g.pct); })));
+    var ind = [['Planta', 'Grupo', 'Peso (%)', 'Indicador', 'Fuente', 'Resultado (%)', 'Detalle']];
+    d.evaluaciones.forEach(function (e) { e.grupos.forEach(function (g) { g.indicadores.forEach(function (i) { ind.push([pn(e.planta_id), g.nombre, g.peso, i.nombre, i.fuente, num(i.valor), i.detalle]); }); }); });
+    var inc = [['Folio', 'Planta', 'Día', 'Detectada', 'Servicio', 'Categoría', 'Tipo', 'Crítica', 'Estado', 'Comensales afectados', 'Descripción', 'Fecha compromiso', 'Primera respuesta', 'Cerrada', 'Registró']]
+      .concat(d.incidencias.map(function (r) { return [r.folio, pn(r.planta_id), r.dia, dt(r.detectada), r.servicio, r.categoria, r.tipo, r.critica ? 'Sí' : 'No', r.estado, r.comensales, r.descripcion, day(r.fecha_compromiso), dt(r.primera_respuesta), dt(r.cerrada), r.reporta]; }));
+    var aud = [['Planta', 'Fecha', 'Estado', 'Evaluador', 'Acompañó', 'Resultado (%)', 'Hallazgos', 'Motivo de cancelación']]
+      .concat(d.auditorias.map(function (a) { return [pn(a.planta_id), dt(a.fecha), a.estado, a.evaluador, a.acompana, num(a.total), a.hallazgos, a.motivo_cancelacion]; }));
+    var hz = [['Folio', 'Planta', 'Día', 'Sección', 'Punto', 'Observación', 'Estado', 'Fecha compromiso', 'Cerrada']]
+      .concat(d.hallazgos.map(function (h) { return [h.folio, pn(h.planta_id), h.dia, h.seccion, h.punto, h.observacion, h.estado, day(h.fecha_compromiso), dt(h.cerrada)]; }));
+    var en = [['Fecha', 'Planta', 'Servicio', 'Calificación', 'Etiqueta', 'Motivos', 'Comentario']]
+      .concat(d.encuesta.map(function (r) { return [dt(r.fecha), pn(r.planta_id), r.servicio, r.calificacion, r.etiqueta, r.motivos, r.comentario]; }));
+    var blob = FHXlsx.build([
+      { name: 'Resumen', header: true, cols: [24, 10, 16, 18, 12, 18, 14, 16].concat(grupos.map(function () { return 18; })), rows: resumen },
+      { name: 'Indicadores', header: true, cols: [14, 26, 9, 52, 12, 14, 40], rows: ind },
+      { name: 'Incidencias', header: true, cols: [20, 12, 11, 17, 16, 16, 30, 8, 18, 12, 50, 15, 17, 17, 22], rows: inc },
+      { name: 'Auditorías', header: true, cols: [12, 17, 12, 24, 24, 14, 10, 30], rows: aud },
+      { name: 'Hallazgos', header: true, cols: [20, 12, 11, 28, 50, 50, 18, 15, 17], rows: hz },
+      { name: 'Encuesta', header: true, cols: [17, 12, 18, 12, 12, 30, 60], rows: en }
+    ]);
+    var a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = 'FoodHub_reporte_' + d.periodo + '_' + repTitle(d).replace(/\s+/g, '_') + '.xlsx';
+    document.body.appendChild(a); a.click(); setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+    toast('Excel descargado');
   }
 
   function viewConfig() {

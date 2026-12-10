@@ -46,6 +46,7 @@ var ROUTES = {
   'eva.get':           ['evaluacion.ver', apiEvaGet_, false],
   'eva.history':       ['evaluacion.ver', apiEvaHistory_, false],
   'eva.action':        ['evaluacion.ver', apiEvaAction_, true],      // solo el administrador (lo revisa la función)
+  'rep.month':         ['reporte.ver', apiRepMonth_, false],
   'admin.enc.status':  ['usuarios.administrar', apiEncStatus_, false],
   'admin.enc.config':  ['usuarios.administrar', apiEncConfigSave_, true],
   'admin.enc.sync':    ['usuarios.administrar', apiEncSync_, false],

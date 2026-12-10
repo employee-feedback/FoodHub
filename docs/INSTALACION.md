@@ -131,6 +131,14 @@ Agrega la evaluación mensual automática por planta (incidencias por días, aud
 
 La hoja de la encuesta solo se lee: FoodHub nunca escribe en ella. El ID de la hoja se guarda en la base de FoodHub, no en el código.
 
+### Actualización 0.9.0: reportes
+
+1. En Apps Script **crea el archivo** `Reportes` con el contenido de `backend/Reportes.gs`.
+2. **Reemplaza** `Api.gs` y `Config.gs`.
+3. **Nueva versión** (no hace falta setup). La URL `/exec` debe decir `"version":"0.9.0"`.
+
+En FoodHub, **Reportes**: elige mes y planta (o todas), **Imprimir o guardar PDF** o **Descargar Excel** (hojas Resumen, Indicadores, Incidencias, Auditorías, Hallazgos y Encuesta).
+
 ## Reglas de seguridad
 
 - No compartas la hoja **FoodHub – Base de datos** ni la carpeta **FoodHub – Evidencias** con nadie. Quien pueda editarla se salta las validaciones y la bitácora.

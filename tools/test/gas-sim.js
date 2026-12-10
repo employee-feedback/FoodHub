@@ -99,7 +99,7 @@ const ctx = {
 };
 vm.createContext(ctx);
 const dir = path.join(__dirname, '..', '..', 'backend');
-for (const f of ['Config.gs', 'Schema.gs', 'Db.gs', 'Auth.gs', 'Bitacora.gs', 'Incidencias.gs', 'Evidencias.gs', 'Proveedor.gs', 'Notificaciones.gs', 'Auditoria.gs', 'Encuesta.gs', 'Evaluacion.gs', 'Api.gs', 'Setup.gs', 'Seed.gs']) {
+for (const f of ['Config.gs', 'Schema.gs', 'Db.gs', 'Auth.gs', 'Bitacora.gs', 'Incidencias.gs', 'Evidencias.gs', 'Proveedor.gs', 'Notificaciones.gs', 'Auditoria.gs', 'Encuesta.gs', 'Evaluacion.gs', 'Reportes.gs', 'Api.gs', 'Setup.gs', 'Seed.gs']) {
   vm.runInContext(fs.readFileSync(path.join(dir, f), 'utf8'), ctx, { filename: f });
 }
 
