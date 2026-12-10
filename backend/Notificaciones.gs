@@ -6,7 +6,7 @@
  *   al día siguiente. Los destinatarios se toman de Configuración → Contactos al momento de enviar.
  * - El enlace del concesionario se genera al enviar: nunca se guarda en ninguna hoja.
  * - Los correos al concesionario no llevan descripción ni fotos: folio, tipo, planta y enlace.
- * - El coordinador del concesionario no recibe el aviso inicial (cuida la cuota): recibe copia del
+ * - El coordinador del concesionario recibe copia del aviso inicial (pedido 10 dic 2026), copia del
  *   recordatorio por falta de respuesta y un aviso cuando el supervisor responde.
  * - resumenDiario() (8:00, lunes a viernes) avisa a Enfermería y Servicios qué folios esperan algo de ellos.
  */
@@ -17,7 +17,7 @@ var NOTIF_POR_CORRIDA = 40;
 
 /** to/cc: quién recibe. abierto: solo si el folio sigue abierto. */
 var PLANTILLAS = {
-  nuevo:                 { to: 'prov', abierto: true },
+  nuevo:                 { to: 'prov', cc: 'coord', abierto: true },
   recordatorio_respuesta:{ to: 'prov', cc: 'coord', abierto: true },
   recordatorio_compromiso:{ to: 'prov', abierto: true },
   respuesta_coordinador: { to: 'coord', abierto: true },

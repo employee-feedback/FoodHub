@@ -309,7 +309,7 @@ let m0 = mails.length;
 qq = runQueue();
 const sent0 = mails.slice(m0);
 check('al haber contactos se envían los avisos pendientes de Juventud y Barrancas', qq.enviadas >= 2 && sent0.every(m => /comedor\.(juv|bar)@prov\.com/.test(m.to)), q);
-check('el aviso inicial no va al coordinador (cuida la cuota)', sent0.every(m => !/coord@/.test(m.to + (m.cc || ''))));
+check('el aviso inicial va al supervisor con copia al coordinador', sent0.every(m => m.cc === 'coord@prov.com' && !/coord@/.test(m.to)), sent0.map(m => [m.to, m.cc]));
 
 const nueva = call('inc.create', Object.assign({}, base, { tipo_id: 'TIP-07', datos: { turno_conc_id: 'TCO-JUV-1', puesto_id: 'PUE-AUX', presentes: 3, motivo_ausencia: 'No se sabe', afecto_servicio: 'No' } }), enfJ, rid());
 const fp = nueva.data.folio;

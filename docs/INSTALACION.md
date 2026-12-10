@@ -153,6 +153,13 @@ En la evaluación mensual, cada servicio afectado (cada horario de la matriz) re
 1. **Reemplaza** `Evaluacion.gs` y `Config.gs` (si no aplicaste la 0.9.1, reemplaza también `Api.gs` y `Db.gs`).
 2. **Nueva versión** (no hace falta setup). La URL `/exec` debe decir `"version":"0.9.2"`.
 
+### Actualización 0.9.3: el coordinador recibe el aviso inicial
+
+El aviso de cada incidencia nueva va al supervisor del comedor de la planta con copia al coordinador del concesionario (cada aviso usa un correo más de la cuota diaria).
+
+1. **Reemplaza** `Notificaciones.gs` y `Config.gs`.
+2. **Nueva versión** (no hace falta setup). La URL `/exec` debe decir `"version":"0.9.3"`.
+
 ## Reglas de seguridad
 
 - No compartas la hoja **FoodHub – Base de datos** ni la carpeta **FoodHub – Evidencias** con nadie. Quien pueda editarla se salta las validaciones y la bitácora.
