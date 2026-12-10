@@ -146,6 +146,13 @@ Las consultas pesadas (Inicio, Seguimiento, Auditoría, Evaluación y Reportes) 
 1. **Reemplaza** `Api.gs`, `Config.gs` y `Db.gs`.
 2. **Nueva versión** (no hace falta setup). La URL `/exec` debe decir `"version":"0.9.1"`.
 
+### Actualización 0.9.2: incidencias por servicio afectado
+
+En la evaluación mensual, cada comida afectada (desayuno, comida, cena…) resta una vez en su indicador: si en un mismo día fallan el desayuno y la comida, restan 2. El mismo servicio reportado varias veces cuenta una. Se sigue dividiendo entre los días de operación y cada planta se evalúa por separado.
+
+1. **Reemplaza** `Evaluacion.gs` y `Config.gs` (si no aplicaste la 0.9.1, reemplaza también `Api.gs` y `Db.gs`).
+2. **Nueva versión** (no hace falta setup). La URL `/exec` debe decir `"version":"0.9.2"`.
+
 ## Reglas de seguridad
 
 - No compartas la hoja **FoodHub – Base de datos** ni la carpeta **FoodHub – Evidencias** con nadie. Quien pueda editarla se salta las validaciones y la bitácora.
