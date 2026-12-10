@@ -98,6 +98,17 @@ Solo los folios registrados desde este momento se avisan al concesionario. Para 
 
 Para revisar los correos: **Configuración > Correos** muestra los enviados, los pendientes y la cuota del día. Si un aviso se detuvo (por ejemplo, porque falta el correo de una planta), ahí aparece el motivo.
 
+### Actualización de auditoría mensual y calendario (versión 0.7.0)
+
+Agrega el calendario de auditorías, la captura en tablet con fotos, la calificación y los hallazgos al comedor.
+
+1. En Apps Script, **crea un archivo de secuencia de comandos** llamado `Auditoria` y pega el contenido de `backend/Auditoria.gs`.
+2. **Reemplaza** el contenido de `Api.gs`, `Config.gs`, `Db.gs`, `Evidencias.gs`, `Incidencias.gs`, `Notificaciones.gs`, `Schema.gs` y `Setup.gs`.
+3. Ejecuta `setup`. En el registro deben aparecer **Columnas agregadas en AUD_Programacion**, **Columnas agregadas en AUD_Respuestas** y **se agregó CAT-AUD / TIP-AUD** (la categoría y el tipo "Hallazgo de auditoría").
+4. **Implementar > Gestionar implementaciones > Editar > Versión: Nueva versión > Implementar.** La URL `/exec` debe decir `"version":"0.7.0"`.
+
+Quién hace qué: Enfermería programa y realiza la auditoría; Servicios la consulta y es quien puede corregir una auditoría finalizada (con motivo). El administrador puede todo.
+
 ## Reglas de seguridad
 
 - No compartas la hoja **FoodHub – Base de datos** ni la carpeta **FoodHub – Evidencias** con nadie. Quien pueda editarla se salta las validaciones y la bitácora.

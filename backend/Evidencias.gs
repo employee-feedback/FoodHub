@@ -35,7 +35,8 @@ function apiEvidAdd_(user, p) {
 }
 
 /** Guarda un archivo en la carpeta privada. actor: correo del usuario o 'concesionario'. */
-function saveEvidence_(inc, p, actor, interna) {
+/** Decodifica y valida un archivo enviado en base64: tamaño, tipo real y nombre seguro. */
+function decodeUpload_(p) {
   var data = String(p.data || '');
   if (!data) throw new AppError('VALIDATION', 'Falta el archivo.');
   if (data.length > Math.ceil(EVID.MAX_BYTES / 3) * 4 + 8) throw new AppError('VALIDATION', 'El archivo pasa de 5 MB.');
@@ -44,11 +45,17 @@ function saveEvidence_(inc, p, actor, interna) {
   if (bytes.length > EVID.MAX_BYTES) throw new AppError('VALIDATION', 'El archivo pasa de 5 MB.');
   var mime = sniffMime_(bytes);
   if (!mime) throw new AppError('VALIDATION', 'Solo se aceptan fotos JPG o PNG y documentos PDF.');
+  var nombre = cleanText_(p.nombre, 120).replace(/[\\\/:*?"<>|]/g, '_') || ('evidencia.' + EVID.TIPOS[mime]);
+  return { bytes: bytes, mime: mime, nombre: nombre };
+}
+
+function saveEvidence_(inc, p, actor, interna) {
+  var up = decodeUpload_(p), bytes = up.bytes, mime = up.mime;
   var activos = all_('TRX_Evidencias').filter(function (e) { return e.entidad === 'incidencia' && e.entidad_id === inc.folio && e.retirada !== 'SI'; });
   if (activos.length >= EVID.MAX_POR_FOLIO) throw new AppError('VALIDATION', 'Este folio ya tiene ' + EVID.MAX_POR_FOLIO + ' archivos. Retira alguno antes de agregar otro.');
 
   var id = uid_('EVI');
-  var nombre = cleanText_(p.nombre, 120).replace(/[\\\/:*?"<>|]/g, '_') || ('evidencia.' + EVID.TIPOS[mime]);
+  var nombre = up.nombre;
   var file = evidFolder_().createFile(Utilities.newBlob(bytes, mime, inc.folio + '_' + id + '.' + EVID.TIPOS[mime]));
   insert_('TRX_Evidencias', {
     evidencia_id: id, entidad: 'incidencia', entidad_id: inc.folio, archivo_id: file.getId(), nombre: nombre,

@@ -23,7 +23,7 @@
     ['reportes', 'Reportes', 'file-text', 'Exportación a Excel y PDF del reporte mensual y de los hallazgos de auditoría.'],
     ['configuracion', 'Configuración', 'settings']
   ];
-  var CAT_ICON = { 'CAT-SER': 'clock', 'CAT-MEN': 'utensils', 'CAT-PLA': 'users', 'CAT-HIG': 'shield-check', 'CAT-INS': 'building-2', 'CAT-OTR': 'circle-alert' };
+  var CAT_ICON = { 'CAT-AUD': 'clipboard-check', 'CAT-SER': 'clock', 'CAT-MEN': 'utensils', 'CAT-PLA': 'users', 'CAT-HIG': 'shield-check', 'CAT-INS': 'building-2', 'CAT-OTR': 'circle-alert' };
   function navItem(id) { return NAV.filter(function (n) { return n[0] === id; })[0]; }
   function initials(t) { var p = String(t || '?').replace(/@.*/, '').split(/[\s._-]+/).filter(Boolean); return ((p[0] || '?')[0] + (p[1] ? p[1][0] : '')).toUpperCase(); }
 
@@ -175,13 +175,15 @@
     inicio: viewInicio,
     nueva: viewNueva,
     seguimiento: viewSeguimiento,
-    auditoria: soon, calendario: soon, evaluacion: soon, reportes: soon,
+    auditoria: viewAuditoria, calendario: viewCalendario, evaluacion: soon, reportes: soon,
     configuracion: viewConfig
   };
 
   // ---------------- utilidades de catálogo ----------------
   function can(p) { return S.me.permisos.indexOf('*') >= 0 || S.me.permisos.indexOf(p) >= 0; }
   function byId(list, key, id) { return (S.cat[list] || []).filter(function (x) { return x[key] === id; })[0]; }
+  /** Categorías que se registran a mano (los hallazgos de auditoría los crea el sistema). */
+  function manualCats() { return S.cat.categorias.filter(function (k) { return k.categoria_id !== 'CAT-AUD'; }); }
   function tipoOf(id) { return byId('tipos', 'tipo_id', id) || { nombre: id, campos_especificos: '' }; }
   function catOf(id) { return byId('categorias', 'categoria_id', id) || { nombre: id }; }
   function srvOf(id) { return byId('servicios', 'servicio_id', id) || {}; }
@@ -477,7 +479,7 @@
         '<div class="field"><label for="n-tu">Turno</label><input id="n-tu" readonly value="' + esc(srv.turno_esquema || '—') + '"><span class="hint">Se toma del servicio.</span></div>' +
         '<div class="field"><label for="n-rep">Reporta</label><input id="n-rep" readonly value="' + esc(S.me.nombre || S.me.correo) + '"></div></div>';
     } else if (w.step === 2) {
-      body = '<div class="sub-h"><div><h2>Categoría</h2><p class="muted" style="font-size:13px;margin-top:2px">Elige el área del incumplimiento.</p></div></div><div class="chips" role="radiogroup" aria-label="Categoría">' + c.categorias.map(function (k) {
+      body = '<div class="sub-h"><div><h2>Categoría</h2><p class="muted" style="font-size:13px;margin-top:2px">Elige el área del incumplimiento.</p></div></div><div class="chips" role="radiogroup" aria-label="Categoría">' + manualCats().map(function (k) {
         var n = c.tipos.filter(function (t) { return t.categoria_id === k.categoria_id; }).length;
         return '<button type="button" role="radio" aria-checked="' + (w.cat === k.categoria_id) + '" class="chip' + (w.cat === k.categoria_id ? ' on' : '') + '" data-cat="' + esc(k.categoria_id) + '"><span class="c-ic">' + I(CAT_ICON[k.categoria_id] || 'circle-alert', 18) + '</span><span class="c-t"><b>' + esc(k.nombre) + '</b><small>' + n + (n === 1 ? ' tipo' : ' tipos') + '</small></span><span class="tick">' + I('check', 12) + '</span></button>';
       }).join('') + '</div>' + (w.cat ? '<div class="sub-h"><div><h2>Tipo de incumplimiento</h2><p class="muted" style="font-size:13px;margin-top:2px">' + esc(cat.nombre) + '</p></div></div><div class="chips" role="radiogroup" aria-label="Tipo de incumplimiento">' +
@@ -751,6 +753,7 @@
       head(esc(d.folio) + ' ' + pill(d.estado) + (d.critica ? ' ' + critBadge() : '') + ' ' + alertBadges(d.alertas), esc(t.nombre) + ' · ' + esc(plantName(d.planta_id)) + ' · detectada ' + esc(fmtDate(d.detectada))) +
       (d.estado === 'Cerrada' ? '<div class="note ok">' + I('circle-check', 18) + '<div><b>Cerrada ' + esc(fmtDate(d.cerrada)) + ' por ' + esc(d.cerrada_por || '—') + '</b>' + esc(d.nota_cierre) + '</div></div>' : '') +
       (d.estado === 'Cancelada' ? '<div class="note warn">' + I('ban', 18) + '<div><b>Registro cancelado</b>' + esc(d.motivo_cancelacion) + '</div></div>' : '') +
+      (d.auditoria ? '<div class="note">' + I('clipboard-check', 18) + '<div><b>Hallazgo de la auditoría mensual</b>Se generó al finalizar la auditoría de ' + esc(plantName(d.planta_id)) + '. <a href="#auditoria/' + esc(d.auditoria) + '">Ver la auditoría</a></div></div>' : '') +
       '<div class="detail"><div class="col">' +
       '<div class="card"><div class="card-h"><div><h2>' + I('file-text', 18) + 'Reporte original</h2><p>' + I('lock', 13) + ' No se edita; los cambios quedan en la línea de tiempo.</p></div></div>' +
       dl([['Planta', esc(plantName(d.planta_id))], ['Servicio', esc(s.servicio ? s.servicio + ' · ' + s.inicio + '–' + s.fin : '—')], ['Turno', esc(d.turno || '—')],
@@ -927,7 +930,7 @@
       var r = { cat: '', tipo: '', datos: {} };
       var body = function () {
         return '<p class="muted">Tipo actual: <b>' + esc(tipoOf(d.tipo_id).nombre) + '</b>. El historial guarda el tipo anterior y la incidencia cuenta solo en el nuevo.</p>' +
-          '<div class="form" style="grid-template-columns:1fr 1fr"><div class="field"><label for="m-ca">Categoría</label><select id="m-ca"><option value="">Elige</option>' + S.cat.categorias.map(function (k) { return '<option value="' + k.categoria_id + '"' + (k.categoria_id === r.cat ? ' selected' : '') + '>' + esc(k.nombre) + '</option>'; }).join('') + '</select></div>' +
+          '<div class="form" style="grid-template-columns:1fr 1fr"><div class="field"><label for="m-ca">Categoría</label><select id="m-ca"><option value="">Elige</option>' + manualCats().map(function (k) { return '<option value="' + k.categoria_id + '"' + (k.categoria_id === r.cat ? ' selected' : '') + '>' + esc(k.nombre) + '</option>'; }).join('') + '</select></div>' +
           '<div class="field"><label for="m-ti">Nuevo tipo<span class="req">*</span></label><select id="m-ti"><option value="">Elige</option>' + S.cat.tipos.filter(function (t) { return t.categoria_id === r.cat && t.tipo_id !== d.tipo_id; }).map(function (t) { return '<option value="' + t.tipo_id + '"' + (t.tipo_id === r.tipo ? ' selected' : '') + '>' + esc(t.nombre) + '</option>'; }).join('') + '</select></div></div>' +
           (r.tipo ? '<div class="form" id="m-fields" style="grid-template-columns:1fr 1fr">' + ((S.cat.comensalesObligatorios || {})[r.tipo] === 'calc' ? '' : '<div class="field"><label for="m-co">' + esc(comLabel(r.tipo)) + '</label><input id="m-co" type="number" min="0" step="1" value="' + esc(d.comensales_afectados) + '"></div>') +
             fieldsHtml(r.tipo, r.datos, { pl: d.planta_id, srv: d.servicio_id, det: String(d.detectada).slice(0, 16) }) + '</div>' : '') +
@@ -955,6 +958,427 @@
       function (rid) {
         var m = document.getElementById('m-tx').value;
         return FH.call('inc.evidence.retire', { evidencia_id: id, motivo: need(m, 'Escribe el motivo.') }, { write: true, requestId: rid }).then(function () { return 'Archivo retirado'; });
+      });
+  }
+
+  // ---------------- Calendario y Auditoría mensual ----------------
+  var MESES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
+  var AUD_PILL = { Programada: 'p-reg', 'En curso': 'p-sol', Finalizada: 'p-cer', Cancelada: 'p-neu', 'Sin dato': 'p-neu' };
+  var AUD_RES = [['Cumple', 'cum'], ['No cumple', 'nc'], ['No aplica', 'na']];
+  var AUD_ACC = { 'aud.programada': 'Programó la auditoría', 'aud.reprogramada': 'Reprogramó', 'aud.iniciada': 'Inició la auditoría', 'aud.finalizada': 'Finalizó la auditoría',
+    'aud.cancelada': 'Canceló la auditoría', 'aud.correccion': 'Corrigió un punto', nota: 'Nota' };
+  var AUD_CAMPO = { fecha: 'Fecha', evaluador: 'Enfermera', contacto_proveedor: 'Persona del comedor' };
+  function perLabel(per) { var p = String(per).split('-'); return MESES[Number(p[1]) - 1] + ' ' + p[0]; }
+  function perShift(per, n) { var p = per.split('-').map(Number), m = p[1] - 1 + n, y = p[0] + Math.floor(m / 12); m = ((m % 12) + 12) % 12; return y + '-' + ('0' + (m + 1)).slice(-2); }
+  function lastDay(per) { var p = per.split('-').map(Number); return new Date(Date.UTC(p[0], p[1], 0)).getUTCDate(); }
+  function audPill(a) { return '<span class="pill ' + (AUD_PILL[a.estado] || 'p-neu') + '">' + esc(a.estado) + '</span>' + (a.vencida ? ' <span class="pill p-ven">Fecha vencida</span>' : ''); }
+  function audWhen(a) { return fmtDate(a.fecha); }
+  function pctTxt(v) { return v === null || v === undefined ? 'Sin dato' : String(v).replace('.', '.') + ' %'; }
+  function audPlants() { return S.cat.plantas.filter(function (p) { return !S.plant || p.planta_id === S.plant; }); }
+  function monthNav(per, actual) {
+    return '<div class="row mnav"><button class="iconbtn" type="button" id="m-prev" aria-label="Mes anterior">' + I('chevron-left', 20) + '</button>' +
+      '<b class="mlabel">' + esc(perLabel(per)) + '</b><button class="iconbtn" type="button" id="m-next" aria-label="Mes siguiente">' + I('chevron-right', 20) + '</button>' +
+      (per !== actual ? '<button class="btn sm ghost" type="button" id="m-today">Este mes</button>' : '') + '</div>';
+  }
+  function bindMonthNav(redraw) {
+    $('#m-prev').onclick = function () { S.audPer = perShift(S.audPer, -1); redraw(); };
+    $('#m-next').onclick = function () { S.audPer = perShift(S.audPer, 1); redraw(); };
+    var t = $('#m-today'); if (t) t.onclick = function () { S.audPer = S.audActual; redraw(); };
+  }
+  function loadAudList(then) {
+    FH.call('aud.list', { periodo: S.audPer || '', planta_id: S.plant || '' }).then(function (d) {
+      S.audPer = d.periodo; S.audActual = d.actual; S.audList = d; then(d);
+    }).catch(function (e) { if ($('#a-body')) $('#a-body').innerHTML = '<p class="err">' + esc(e.message) + '</p>'; });
+  }
+  /** Tarjetas por planta: la auditoría vigente del mes o "Sin programar". */
+  function audCards(d) {
+    var canProg = can('auditoria.programar') && d.periodo >= d.actual;
+    return '<div class="grid g4 acards">' + audPlants().map(function (p) {
+      var a = d.rows.filter(function (x) { return x.planta_id === p.planta_id && x.estado !== 'Cancelada'; })[0];
+      if (!a) {
+        return '<div class="card acard"><div class="ac-top"><b>' + esc(p.nombre) + '</b><span class="pill p-neu">' + (d.periodo < d.actual ? 'Sin dato' : 'Sin programar') + '</span></div>' +
+          '<p class="muted">' + (d.periodo < d.actual ? 'No se hizo auditoría ese mes.' : 'Aún no tiene fecha este mes.') + '</p>' +
+          (canProg ? '<button class="btn sm" type="button" data-prog="' + esc(p.planta_id) + '">' + I('calendar-days', 16) + 'Programar</button>' : '') + '</div>';
+      }
+      var done = a.estado === 'Finalizada';
+      var bar = a.estado === 'En curso' ? '<div class="pbar" aria-label="Avance"><i style="width:' + Math.round(a.avance.respondidos / a.avance.total * 100) + '%"></i></div><span class="muted">' + a.avance.respondidos + ' de ' + a.avance.total + ' puntos</span>' : '';
+      return '<a class="card acard link" href="#auditoria/' + esc(a.programacion_id) + '"><div class="ac-top"><b>' + esc(p.nombre) + '</b>' + audPill(a) + '</div>' +
+        (done ? '<span class="ac-pct">' + esc(pctTxt(a.pct)) + '</span><span class="muted">' + a.hallazgos + (a.hallazgos === 1 ? ' hallazgo' : ' hallazgos') + '</span>' : '') +
+        '<span>' + I('clock', 14) + ' ' + esc(audWhen(a)) + '</span><span class="muted">' + I('user', 14) + ' ' + esc(a.evaluador_nombre) + '</span>' + bar + '</a>';
+    }).join('') + '</div>';
+  }
+  function bindProg() { $$('[data-prog]').forEach(function (b) { b.onclick = function () { scheduleModal(b.dataset.prog); }; }); }
+
+  function viewCalendario() {
+    var canProg = can('auditoria.programar');
+    view(head('Calendario', 'Auditorías mensuales del comedor por planta', canProg ? '<button class="btn pri" type="button" id="c-new">' + I('circle-plus', 18) + 'Programar auditoría</button>' : '') +
+      '<div id="a-body"><div class="loading">Cargando…</div></div>');
+    if ($('#c-new')) $('#c-new').onclick = function () { scheduleModal(''); };
+    loadAudList(function (d) {
+      if (!$('#a-body')) return;
+      var days = lastDay(d.periodo), p = d.periodo.split('-').map(Number);
+      var first = (new Date(Date.UTC(p[0], p[1] - 1, 1)).getUTCDay() + 6) % 7;   // lunes = 0
+      var hoy = nowLocal().slice(0, 10);
+      var cells = [];
+      for (var i = 0; i < first; i++) cells.push('<div class="cday off"></div>');
+      for (var dd = 1; dd <= days; dd++) {
+        var ymd = d.periodo + '-' + ('0' + dd).slice(-2);
+        var evs = d.rows.filter(function (a) { return String(a.fecha).slice(0, 10) === ymd; });
+        cells.push('<div class="cday' + (ymd === hoy ? ' today' : '') + '"><span class="dn">' + dd + '</span>' + evs.map(function (a) {
+          return '<a class="cev ' + (AUD_PILL[a.estado] || 'p-neu') + '" href="#auditoria/' + esc(a.programacion_id) + '" title="' + esc(plantName(a.planta_id) + ' · ' + a.estado) + '">' +
+            '<b>' + esc(String(a.fecha).slice(11, 16)) + '</b> ' + esc(plantName(a.planta_id)) + '</a>';
+        }).join('') + '</div>');
+      }
+      var canc = d.rows.filter(function (a) { return a.estado === 'Cancelada'; });
+      $('#a-body').innerHTML = monthNav(d.periodo, d.actual) + audCards(d) +
+        '<div class="card"><div class="cal"><div class="cwd">' + ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom'].map(function (x) { return '<span>' + x + '</span>'; }).join('') + '</div>' +
+        '<div class="cgrid">' + cells.join('') + '</div></div></div>' +
+        (canc.length ? '<div class="card"><div class="card-h"><div><h2>' + I('ban', 18) + 'Canceladas</h2><p>No cuentan en la calificación de ese mes.</p></div></div><ul class="plain">' + canc.map(function (a) {
+          return '<li><a href="#auditoria/' + esc(a.programacion_id) + '">' + esc(plantName(a.planta_id)) + ' · ' + esc(audWhen(a)) + '</a> <span class="muted">' + esc(a.motivo_cancelacion || '') + '</span></li>';
+        }).join('') + '</ul></div>' : '');
+      bindMonthNav(viewCalendario); bindProg();
+    });
+  }
+
+  function evalOptions(list, plantaId, cur) {
+    return (list || []).filter(function (u) { return !plantaId || u.plantas === '*' || (u.plantas || []).indexOf(plantaId) >= 0; }).map(function (u) {
+      return '<option value="' + esc(u.correo) + '"' + (String(u.correo).toLowerCase() === String(cur || '').toLowerCase() ? ' selected' : '') + '>' + esc(u.nombre) + (u.rol === 'adm' ? ' (administrador)' : '') + '</option>';
+    }).join('');
+  }
+  function scheduleModal(plantaId) {
+    var d = S.audList || { rows: [], periodo: S.audActual, actual: S.audActual };
+    var per = d.periodo >= d.actual ? d.periodo : d.actual;
+    var hoy = nowLocal().slice(0, 10);
+    var taken = d.periodo === per ? d.rows.filter(function (a) { return a.estado !== 'Cancelada'; }).map(function (a) { return a.planta_id; }) : [];
+    var plants = audPlants().filter(function (p) { return taken.indexOf(p.planta_id) < 0 || p.planta_id === plantaId; });
+    if (!plants.length) { toast('Todas tus plantas ya tienen auditoría en ' + perLabel(per)); return; }
+    var pl = plantaId || plants[0].planta_id;
+    var minD = per === hoy.slice(0, 7) ? per + '-01' : per + '-01', maxD = per + '-' + lastDay(per);
+    var defDay = hoy >= minD && hoy <= maxD ? hoy : minD;
+    modal('Programar auditoría · ' + esc(perLabel(per)),
+      '<div class="form" style="grid-template-columns:1fr 1fr"><div class="field wide"><label for="m-pl">Planta<span class="req">*</span></label><select id="m-pl">' +
+      plants.map(function (p) { return '<option value="' + esc(p.planta_id) + '"' + (p.planta_id === pl ? ' selected' : '') + '>' + esc(p.nombre) + '</option>'; }).join('') + '</select></div>' +
+      '<div class="field"><label for="m-fe">Fecha<span class="req">*</span></label><input id="m-fe" type="date" min="' + minD + '" max="' + maxD + '" value="' + defDay + '"></div>' +
+      '<div class="field"><label for="m-ho">Hora<span class="req">*</span></label><input id="m-ho" type="time" value="09:00"></div>' +
+      '<div class="field wide"><label for="m-ev">Enfermera que la realiza<span class="req">*</span></label><select id="m-ev">' + evalOptions(d.evaluadores, pl, S.me.rol === 'enf' ? S.me.correo : '') + '</select></div>' +
+      '<div class="field wide"><label for="m-cp">Persona del comedor que acompaña</label><input id="m-cp" maxlength="120" placeholder="Opcional"></div></div>' +
+      '<p class="muted" style="font-size:12.5px;margin:0">La enfermera recibe un recordatorio el día anterior y el mismo día.</p>', 'Programar', false,
+      function (rid) {
+        var v = function (id) { return document.getElementById(id).value; };
+        if (!v('m-fe') || !v('m-ho')) throw { code: 'VALIDATION', message: 'Indica la fecha y la hora.' };
+        if (v('m-fe').slice(0, 7) !== per) throw { code: 'VALIDATION', message: 'La fecha debe quedar en ' + perLabel(per) + '.' };
+        return FH.call('aud.schedule', { planta_id: v('m-pl'), fecha: v('m-fe') + 'T' + v('m-ho'), evaluador: need(v('m-ev'), 'Elige a la enfermera.'), contacto_proveedor: v('m-cp') }, { write: true, requestId: rid })
+          .then(function () { toast('Auditoría programada'); S.audPer = per; render(); return null; });
+      },
+      function (bg) { bg.querySelector('#m-pl').onchange = function (e) { bg.querySelector('#m-ev').innerHTML = evalOptions(d.evaluadores, e.target.value, S.me.rol === 'enf' ? S.me.correo : ''); }; });
+  }
+
+  function viewAuditoria(v, arg) {
+    if (arg) return viewAudDetail(arg);
+    view(head('Auditoría mensual', 'Una auditoría por planta cada mes', can('auditoria.programar') ? '<a class="btn" href="#calendario">' + I('calendar-days', 18) + 'Calendario</a>' : '') +
+      '<div id="a-body"><div class="loading">Cargando…</div></div>');
+    loadAudList(function (d) {
+      if (!$('#a-body')) return;
+      $('#a-body').innerHTML = monthNav(d.periodo, d.actual) + audCards(d) +
+        '<p class="muted" style="font-size:13px">Cada punto se marca Cumple, No cumple o No aplica. La calificación de cada sección es Cumple ÷ (Cumple + No cumple); "No aplica" no cuenta. Cada "No cumple" se envía al comedor como hallazgo con fecha compromiso.</p>';
+      bindMonthNav(viewAuditoria); bindProg();
+    });
+  }
+
+  function viewAudDetail(id) {
+    view('<div class="loading">Cargando la auditoría…</div>');
+    FH.call('aud.get', { programacion_id: id }).then(function (d) { S.aud = d; S.audQ = Promise.resolve(); drawAud(); })
+      .catch(function (e) {
+        view(head('Auditoría') + '<div class="empty"><span class="e-ic">' + I('circle-alert', 26) + '</span><h2>No se pudo abrir la auditoría</h2><p>' + esc(e.message) + '</p>' +
+          '<a class="btn" href="#auditoria">' + I('arrow-left', 18) + 'Volver</a></div>');
+      });
+  }
+  function audAns(pid) { return S.aud.respuestas.filter(function (r) { return r.punto_id === pid; })[0] || { resultado: '', observacion: '' }; }
+  function audPhotosOf(pid) { return S.aud.fotos.filter(function (f) { return f.punto_id === pid; }); }
+  function needsPhoto(p, res) { return p.evidencia_requerida === 'Sí' ? !!res && res !== 'No aplica' : p.evidencia_requerida === 'Sí si no cumple' ? res === 'No cumple' : false; }
+  function photoHint(p) { return p.evidencia_requerida === 'Sí' ? 'Foto requerida' : p.evidencia_requerida === 'Sí si no cumple' ? 'Foto si no cumple' : ''; }
+  function audLocalScore() {
+    var by = {}; S.aud.respuestas.forEach(function (r) { by[r.punto_id] = r.resultado; });
+    var t = { cumple: 0, no_cumple: 0, no_aplica: 0 };
+    S.cat.auditoriaPuntos.forEach(function (p) { var r = by[p.punto_id]; if (r === 'Cumple') t.cumple++; else if (r === 'No cumple') t.no_cumple++; else if (r === 'No aplica') t.no_aplica++; });
+    t.pct = t.cumple + t.no_cumple ? Math.round(t.cumple / (t.cumple + t.no_cumple) * 1000) / 10 : null;
+    return t;
+  }
+  function audMissing() {
+    var out = [];
+    S.cat.auditoriaPuntos.forEach(function (p, i) {
+      var a = audAns(p.punto_id), n = i + 1;
+      if (!a.resultado) out.push([p.punto_id, n, 'sin resultado']);
+      else if (a.resultado !== 'Cumple' && !String(a.observacion || '').trim()) out.push([p.punto_id, n, 'falta la observación']);
+      else if (needsPhoto(p, a.resultado) && !audPhotosOf(p.punto_id).length) out.push([p.punto_id, n, 'falta la foto']);
+    });
+    return out;
+  }
+
+  function drawAud() {
+    var d = S.aud, p = d.puede, pl = plantName(d.planta_id);
+    var meta = '<span>' + I('clock', 14) + ' ' + esc(audWhen(d)) + '</span><span>' + I('user', 14) + ' ' + esc(d.evaluador_nombre) + '</span>' +
+      (d.contacto_proveedor ? '<span>' + I('building-2', 14) + ' Comedor: ' + esc(d.contacto_proveedor) + '</span>' : '');
+    var acts = [p.iniciar ? '<button class="btn pri" type="button" id="a-start">' + I('clipboard-check', 18) + 'Iniciar auditoría</button>' : '',
+      p.reprogramar ? '<button class="btn" type="button" id="a-rep">' + I('calendar-days', 18) + 'Reprogramar</button>' : '',
+      p.cancelar ? '<button class="btn ghost dan" type="button" id="a-can">' + I('ban', 18) + 'Cancelar</button>' : ''].join('');
+    var top = '<a href="#auditoria" class="back">' + I('arrow-left', 16) + 'Auditoría mensual</a>' +
+      head('Auditoría ' + esc(pl) + ' · ' + esc(perLabel(d.periodo)) + ' ' + audPill(d), '<span class="ameta">' + meta + '</span>');
+    var body = '';
+    if (d.estado === 'Cancelada') body += '<div class="note warn">' + I('ban', 18) + '<div><b>Auditoría cancelada</b>' + esc(d.motivo_cancelacion) + ' · ' + esc(d.cancelada_por || '') + '. Esa planta queda sin dato este mes.</div></div>';
+    else if (d.estado === 'Sin dato') body += '<div class="note warn">' + I('clock-alert', 18) + '<div><b>Sin dato</b>El mes terminó sin finalizar la auditoría. No cuenta en la calificación; tampoco penaliza al comedor.</div></div>';
+    if (d.estado === 'Programada') body += '<div class="card"><div class="card-h"><div><h2>' + I('calendar-days', 18) + 'Programada</h2><p>' + (d.vencida ? 'La fecha ya pasó; todavía se puede hacer dentro del mes.' : 'Ábrela desde la tablet el día de la auditoría.') + '</p></div></div>' +
+      '<div class="row">' + acts + '</div>' + (d.fecha !== d.fecha_original ? '<p class="muted" style="margin-top:10px;font-size:13px">Fecha original: ' + esc(fmtDate(d.fecha_original)) + '</p>' : '') + '</div>';
+    if (d.estado === 'En curso') body += audCapture(acts);
+    if (d.estado === 'Finalizada') body += audResult();
+    if (d.historial.length) body += '<div class="card"><div class="card-h"><div><h2>' + I('history', 18) + 'Historial</h2></div></div><ol class="tl">' + d.historial.slice().reverse().map(function (h) {
+      var extra = '';
+      if (h.accion === 'nota') extra = '<p class="pre">' + esc(h.despues) + '</p>';
+      else if (h.accion === 'aud.correccion') { var pt = byId('auditoriaPuntos', 'punto_id', h.campo) || {}; extra = '<p>' + esc(pt.texto || h.campo) + ': ' + esc(h.antes || '—') + ' → <b>' + esc(h.despues) + '</b></p>'; }
+      else if (h.accion === 'aud.reprogramada' || h.accion === 'aud.programada') extra = '<p>' + esc(AUD_CAMPO[h.campo] || h.campo) + ': ' + (h.antes ? esc(h.campo === 'fecha' ? fmtDate(h.antes) : h.antes) + ' → ' : '') + '<b>' + esc(h.campo === 'fecha' ? fmtDate(h.despues) : h.despues) + '</b></p>';
+      return '<li><span class="tl-dot"></span><div><b>' + esc(AUD_ACC[h.accion] || h.accion) + '</b><span class="muted"> · ' + esc(h.actor) + ' · ' + esc(fmtDate(h.fecha)) + '</span>' + extra + '</div></li>';
+    }).join('') + '</ol></div>';
+    view(top + body);
+    bindAud();
+  }
+
+  function audCapture(acts) {
+    var d = S.aud, n = 0;
+    var tot = S.cat.auditoriaPuntos.length, done = d.respuestas.filter(function (r) { return r.resultado; }).length;
+    var html = '<div class="card asticky"><div class="row" style="justify-content:space-between;gap:16px;flex-wrap:wrap"><div style="flex:1;min-width:220px">' +
+      '<b id="a-prog">' + done + ' de ' + tot + ' puntos</b><div class="pbar"><i id="a-bar" style="width:' + Math.round(done / tot * 100) + '%"></i></div><span class="muted" id="a-save" role="status">Cada respuesta se guarda sola.</span></div>' +
+      '<div class="row">' + (d.puede.finalizar ? '<button class="btn pri" type="button" id="a-fin">' + I('circle-check', 18) + 'Finalizar</button>' : '') + acts + '</div></div></div>';
+    S.cat.auditoriaSecciones.forEach(function (s) {
+      var pts = S.cat.auditoriaPuntos.filter(function (p) { return p.seccion_id === s.seccion_id; });
+      if (!pts.length) return;
+      html += '<div class="card"><div class="card-h"><div><h2>' + esc(s.nombre) + '</h2><p class="sec-c" data-sec="' + esc(s.seccion_id) + '"></p></div></div><div class="aps">' + pts.map(function (p) {
+        n = S.cat.auditoriaPuntos.indexOf(p) + 1;
+        return audPointHtml(p, n, true);
+      }).join('') + '</div></div>';
+    });
+    return html;
+  }
+  function audPointHtml(p, n, edit) {
+    var a = audAns(p.punto_id), fotos = audPhotosOf(p.punto_id), hint = photoHint(p);
+    var showObs = a.resultado && a.resultado !== 'Cumple' || a.observacion;
+    var ph = a.resultado === 'No cumple' ? 'Qué se encontró (lo verá el comedor)' : a.resultado === 'No aplica' ? 'Por qué no aplica' : 'Comentario (opcional)';
+    return '<div class="ap" id="ap-' + esc(p.punto_id) + '" data-p="' + esc(p.punto_id) + '"><div class="ap-h"><span class="ap-n">' + n + '</span><div><p class="ap-t">' + esc(p.texto) + '</p>' +
+      '<div class="ap-meta"><span class="badge neu">Criterio ' + esc(p.criterio) + '</span>' + (hint ? '<span class="badge neu">' + I('camera', 12) + esc(hint) + '</span>' : '') + '</div></div></div>' +
+      (edit ? '<div class="seg ap-seg" role="radiogroup" aria-label="Resultado del punto ' + n + '">' + AUD_RES.map(function (r) {
+        return '<label class="' + r[1] + '"><input type="radio" name="r-' + esc(p.punto_id) + '" value="' + r[0] + '"' + (a.resultado === r[0] ? ' checked' : '') + '><span>' + r[0] + '</span></label>';
+      }).join('') + '</div>' +
+        '<div class="ap-obs"' + (showObs ? '' : ' hidden') + '><textarea rows="2" maxlength="2000" placeholder="' + esc(ph) + '" aria-label="Observación del punto ' + n + '">' + esc(a.observacion || '') + '</textarea></div>' +
+        '<div class="ap-ph"><div class="ap-thumbs">' + fotos.map(audThumb).join('') + '</div>' +
+        '<label class="btn sm">' + I('camera', 16) + 'Foto<input type="file" accept="image/jpeg,image/png" capture="environment" class="sr ap-file"></label></div>' +
+        '<p class="err ap-err" role="alert"></p>'
+        : '<div class="ap-ro">' + (a.resultado ? '<span class="pill ' + ({ Cumple: 'p-cer', 'No cumple': 'p-ven', 'No aplica': 'p-neu' }[a.resultado]) + '">' + esc(a.resultado) + '</span>' : '<span class="muted">Sin resultado</span>') +
+          (a.folio ? ' <a class="folio" href="#seguimiento/' + esc(a.folio) + '">' + esc(a.folio) + '</a>' : '') +
+          (a.observacion ? '<p class="pre">' + esc(a.observacion) + '</p>' : '') + (fotos.length ? '<div class="ap-thumbs">' + fotos.map(audThumb).join('') + '</div>' : '') +
+          (S.aud.puede.corregir ? '<button class="btn sm ghost" type="button" data-fix="' + esc(p.punto_id) + '">' + I('pencil', 14) + 'Corregir</button>' : '') + '</div>') + '</div>';
+  }
+  function audThumb(f) {
+    return '<span class="ath" data-aev="' + esc(f.evidencia_id) + '"><span class="skel"></span>' +
+      (S.aud.puede.responder ? '<button type="button" class="ath-x" data-rm="' + esc(f.evidencia_id) + '" aria-label="Quitar foto">' + I('x', 12) + '</button>' : '') + '</span>';
+  }
+  function loadAudThumbs() {
+    $$('.ath[data-aev]').forEach(function (el) {
+      if (el.querySelector('img')) return;
+      var id = el.dataset.aev, f = S.aud.fotos.filter(function (x) { return x.evidencia_id === id; })[0] || { nombre: 'Foto' };
+      var show = function (url) {
+        var sk = el.querySelector('.skel'); if (sk) sk.remove();
+        var b = document.createElement('button'); b.type = 'button'; b.className = 'thb'; b.setAttribute('aria-label', 'Ver ' + f.nombre);
+        b.innerHTML = '<img src="' + url + '" alt="' + esc(f.nombre) + '">'; b.onclick = function () { photoModal(url, f.nombre); };
+        el.insertBefore(b, el.firstChild);
+      };
+      if (THUMBS[id]) return show(THUMBS[id]);
+      FH.call('aud.evidence.get', { evidencia_id: id }).then(function (r) { THUMBS[id] = URL.createObjectURL(b64Blob(r.data, r.tipo)); show(THUMBS[id]); })
+        .catch(function () { el.innerHTML = I('circle-alert', 18); el.title = 'No se pudo cargar'; });
+    });
+  }
+  function audSecCounts() {
+    $$('.sec-c').forEach(function (el) {
+      var pts = S.cat.auditoriaPuntos.filter(function (p) { return p.seccion_id === el.dataset.sec; });
+      var k = pts.filter(function (p) { return audAns(p.punto_id).resultado; }).length;
+      el.textContent = k + ' de ' + pts.length + ' puntos';
+    });
+    var tot = S.cat.auditoriaPuntos.length, done = S.aud.respuestas.filter(function (r) { return r.resultado; }).length;
+    if ($('#a-prog')) { $('#a-prog').textContent = done + ' de ' + tot + ' puntos'; $('#a-bar').style.width = Math.round(done / tot * 100) + '%'; }
+  }
+  function audSaveState(t, err) { var el = $('#a-save'); if (el) { el.className = err ? 'err' : 'muted'; el.innerHTML = t; } }
+  /** Las respuestas se guardan en orden, una tras otra; la pantalla no espera al servidor. */
+  function audSave(pid) {
+    var a = audAns(pid), id = S.aud.programacion_id;
+    var snap = { resultado: a.resultado, observacion: a.observacion };
+    S.audPending = (S.audPending || 0) + 1;
+    audSaveState('Guardando…');
+    S.audQ = S.audQ.then(function () {
+      return FH.call('aud.answer', { programacion_id: id, punto_id: pid, resultado: snap.resultado, observacion: snap.observacion }, { write: true });
+    }).then(function () {
+      S.audPending--; if (!S.audPending) audSaveState(I('check', 14) + ' Guardado');
+    }, function (e) {
+      S.audPending--; S.audFailed = pid;
+      audSaveState('No se guardó: ' + esc(e.message) + ' <a href="#" id="a-retry">Reintentar</a>', true);
+      var rt = $('#a-retry'); if (rt) rt.onclick = function (ev) { ev.preventDefault(); audSave(pid); };
+    });
+  }
+  function setAns(pid, patch) {
+    var a = S.aud.respuestas.filter(function (r) { return r.punto_id === pid; })[0];
+    if (!a) { a = { punto_id: pid, resultado: '', observacion: '' }; S.aud.respuestas.push(a); }
+    Object.keys(patch).forEach(function (k) { a[k] = patch[k]; });
+    return a;
+  }
+
+  function bindAud() {
+    var d = S.aud;
+    var b = function (id, fn) { var el = $(id); if (el) el.onclick = fn; };
+    b('#a-start', function () {
+      modal('Iniciar auditoría', '<p class="muted">Al iniciar, la auditoría queda en curso y cada respuesta se guarda en cuanto la marcas.</p>' +
+        '<div class="field"><label for="m-cp">Persona del comedor que acompaña</label><input id="m-cp" maxlength="120" value="' + esc(d.contacto_proveedor || '') + '" placeholder="Opcional"></div>', 'Iniciar', false,
+        function (rid) {
+          return FH.call('aud.action', { programacion_id: d.programacion_id, accion: 'iniciar', contacto_proveedor: document.getElementById('m-cp').value, version: d.version }, { write: true, requestId: rid })
+            .then(function () { viewAudDetail(d.programacion_id); return null; });
+        });
+    });
+    b('#a-rep', function () {
+      var ymd = String(d.fecha).slice(0, 10), hm = String(d.fecha).slice(11, 16);
+      modal('Reprogramar auditoría', '<div class="form" style="grid-template-columns:1fr 1fr">' +
+        '<div class="field"><label for="m-fe">Fecha</label><input id="m-fe" type="date" min="' + d.periodo + '-01" max="' + d.periodo + '-' + lastDay(d.periodo) + '" value="' + ymd + '"></div>' +
+        '<div class="field"><label for="m-ho">Hora</label><input id="m-ho" type="time" value="' + hm + '"></div>' +
+        '<div class="field wide"><label for="m-ev">Enfermera que la realiza</label><select id="m-ev">' + evalOptions(d.evaluadores, d.planta_id, d.evaluador) + '</select></div>' +
+        '<div class="field wide"><label for="m-cp">Persona del comedor que acompaña</label><input id="m-cp" maxlength="120" value="' + esc(d.contacto_proveedor || '') + '"></div></div>' +
+        textArea('m-tx', 'Motivo', 'Obligatorio si cambia la fecha.') + '<p class="muted" style="font-size:12.5px;margin:0">Debe quedar en ' + esc(perLabel(d.periodo)) + '. La fecha original queda en el historial.</p>', 'Guardar', false,
+        function (rid) {
+          var v = function (id) { return document.getElementById(id).value; };
+          return FH.call('aud.action', { programacion_id: d.programacion_id, accion: 'reprogramar', fecha: v('m-fe') + 'T' + v('m-ho'), evaluador: v('m-ev'), contacto_proveedor: v('m-cp'), texto: v('m-tx'), version: d.version }, { write: true, requestId: rid })
+            .then(function () { toast('Auditoría reprogramada'); viewAudDetail(d.programacion_id); return null; });
+        });
+    });
+    b('#a-can', function () {
+      modal('Cancelar auditoría', '<div class="note warn">' + I('triangle-alert', 18) + '<div><b>Solo por causa interna</b>Esa planta queda sin dato este mes: no cuenta en la calificación ni penaliza al comedor. Después puedes programar otra dentro del mismo mes.</div></div>' +
+        textArea('m-tx', 'Motivo', 'Por ejemplo: paro de planta.', true), 'Cancelar auditoría', true,
+        function (rid) {
+          return FH.call('aud.action', { programacion_id: d.programacion_id, accion: 'cancelar', texto: need(document.getElementById('m-tx').value, 'Escribe el motivo de la cancelación.'), version: d.version }, { write: true, requestId: rid })
+            .then(function () { toast('Auditoría cancelada'); viewAudDetail(d.programacion_id); return null; });
+        });
+    });
+    b('#a-fin', audFinalize);
+    $$('[data-fix]').forEach(function (x) { x.onclick = function () { audFixModal(x.dataset.fix); }; });
+    if (d.estado === 'En curso' && d.puede.responder) bindCapture();
+    audSecCounts();
+    loadAudThumbs();
+  }
+
+  function bindCapture() {
+    $$('.ap').forEach(function (el) {
+      var pid = el.dataset.p, p = byId('auditoriaPuntos', 'punto_id', pid);
+      var obs = el.querySelector('.ap-obs'), ta = obs.querySelector('textarea'), timer;
+      $$('#ap-' + pid + ' input[type=radio]').forEach(function (r) {
+        r.onchange = function () {
+          setAns(pid, { resultado: r.value });
+          obs.hidden = r.value === 'Cumple' && !ta.value;
+          ta.placeholder = r.value === 'No cumple' ? 'Qué se encontró (lo verá el comedor)' : r.value === 'No aplica' ? 'Por qué no aplica' : 'Comentario (opcional)';
+          el.classList.remove('miss'); el.querySelector('.ap-err').textContent = '';
+          audSecCounts(); audSave(pid);
+          if (r.value !== 'Cumple' && !ta.value) ta.focus();
+        };
+      });
+      ta.oninput = function () {
+        setAns(pid, { observacion: ta.value });
+        if (ta.value.trim()) { el.classList.remove('miss'); el.querySelector('.ap-err').textContent = ''; }
+        clearTimeout(timer); timer = setTimeout(function () { audSave(pid); }, 700);
+      };
+      ta.onblur = function () { if (timer) { clearTimeout(timer); timer = null; if (audAns(pid).resultado || ta.value) audSave(pid); } };
+      el.querySelector('.ap-file').onchange = function (e) {
+        var f = e.target.files[0]; e.target.value = '';
+        if (!f) return;
+        var err = el.querySelector('.ap-err'); err.textContent = '';
+        audSaveState('Subiendo foto…');
+        prepareFile(f).then(function (x) {
+          return S.audQ = S.audQ.then(function () {
+            return FH.call('aud.evidence.add', { programacion_id: S.aud.programacion_id, punto_id: pid, nombre: x.nombre, data: x.data }, { write: true });
+          }).then(function (r) {
+            S.aud.fotos.push({ evidencia_id: r.evidencia_id, punto_id: pid, nombre: x.nombre, tipo: x.tipo, propia: true });
+            if (x.preview) THUMBS[r.evidencia_id] = x.preview;
+            el.querySelector('.ap-thumbs').insertAdjacentHTML('beforeend', audThumb({ evidencia_id: r.evidencia_id }));
+            el.classList.remove('miss'); el.querySelector('.ap-err').textContent = '';
+            bindThumbRemove(); loadAudThumbs(); audSaveState(I('check', 14) + ' Foto guardada');
+          });
+        }).catch(function (e2) { err.textContent = e2.message; audSaveState('No se guardó la foto.', true); });
+      };
+      void p;
+    });
+    bindThumbRemove();
+  }
+  function bindThumbRemove() {
+    $$('[data-rm]').forEach(function (x) {
+      x.onclick = function (e) {
+        e.stopPropagation();
+        var id = x.dataset.rm;
+        FH.call('aud.evidence.remove', { evidencia_id: id }, { write: true }).then(function () {
+          S.aud.fotos = S.aud.fotos.filter(function (f) { return f.evidencia_id !== id; });
+          var t = x.closest('.ath'); if (t) t.remove();
+        }).catch(function (er) { toast(er.message); });
+      };
+    });
+  }
+
+  function audFinalize() {
+    var miss = audMissing();
+    $$('.ap.miss').forEach(function (el) { el.classList.remove('miss'); });
+    if (miss.length) {
+      miss.forEach(function (m) { var el = document.getElementById('ap-' + m[0]); if (el) { el.classList.add('miss'); el.querySelector('.ap-err').textContent = 'Falta: ' + m[2] + '.'; } });
+      audSaveState('Faltan ' + miss.length + (miss.length === 1 ? ' punto' : ' puntos') + ' por completar (marcados en rojo).', true);
+      var first = document.getElementById('ap-' + miss[0][0]); if (first) first.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      return;
+    }
+    var t = audLocalScore(), d = S.aud;
+    modal('Finalizar auditoría', '<div class="summary" style="grid-template-columns:repeat(3,1fr)"><div><span>Calificación</span><b>' + esc(pctTxt(t.pct)) + '</b></div><div><span>No cumple</span><b>' + t.no_cumple + '</b></div><div><span>No aplica</span><b>' + t.no_aplica + '</b></div></div>' +
+      (t.no_cumple ? '<div class="note">' + I('mail', 18) + '<div><b>' + t.no_cumple + (t.no_cumple === 1 ? ' hallazgo' : ' hallazgos') + ' para el comedor</b>Se envían en un solo correo al comedor de ' + esc(plantName(d.planta_id)) + '. Cada uno pide causa, acción correctiva y fecha compromiso.</div></div>' : '') +
+      '<p class="muted" style="margin:0">Después de finalizar ya no se edita; una corrección la hace Servicios con motivo.</p>', 'Finalizar', false,
+      function (rid) {
+        return S.audQ.then(function () {
+          if (S.audPending) throw { code: 'VALIDATION', message: 'Espera a que terminen de guardarse las respuestas.' };
+          return FH.call('aud.action', { programacion_id: d.programacion_id, accion: 'finalizar', version: d.version }, { write: true, requestId: rid });
+        }).then(function (r) { toast('Auditoría finalizada' + (r.hallazgos.length ? ' · ' + r.hallazgos.length + (r.hallazgos.length === 1 ? ' hallazgo enviado' : ' hallazgos enviados') + ' al comedor' : '')); viewAudDetail(d.programacion_id); return null; });
+      });
+  }
+
+  function audResult() {
+    var d = S.aud, r = d.resultado || {}, t = r.total || {};
+    var rows = (r.secciones || []).map(function (s) {
+      return '<tr><td>' + esc(s.nombre) + '</td><td class="num">' + s.cumple + '</td><td class="num">' + s.no_cumple + '</td><td class="num">' + s.no_aplica + '</td><td class="num"><b>' + esc(pctTxt(s.pct)) + '</b></td></tr>';
+    }).join('');
+    var html = '<div class="grid g2"><div class="card"><div class="card-h"><div><h2>' + I('badge-check', 18) + 'Resultado</h2><p>Finalizada ' + esc(fmtDate(d.finalizada)) + ' por ' + esc(d.finalizada_por || '') + '</p></div></div>' +
+      '<div class="apct"><b>' + esc(pctTxt(t.pct)) + '</b><span class="muted">' + t.cumple + ' cumple · ' + t.no_cumple + ' no cumple · ' + t.no_aplica + ' no aplica</span></div>' +
+      '<div class="tablewrap"><table style="min-width:520px"><thead><tr><th>Sección</th><th>Cumple</th><th>No cumple</th><th>No aplica</th><th>%</th></tr></thead><tbody>' + rows + '</tbody></table></div>' +
+      '<p class="muted" style="font-size:12.5px;margin-top:10px">% = Cumple ÷ (Cumple + No cumple). Una sección toda en "No aplica" queda sin dato.</p></div>' +
+      '<div class="card"><div class="card-h"><div><h2>' + I('triangle-alert', 18) + 'Hallazgos</h2><p>Enviados al comedor; se les da seguimiento como folios.</p></div></div>' +
+      (d.hallazgos_lista.length ? '<ul class="plain hz">' + d.hallazgos_lista.map(function (h) {
+        return '<li><a class="folio" href="#seguimiento/' + esc(h.folio) + '">' + esc(h.folio) + '</a> ' + pill(h.estado) + '<br><span class="muted">' + esc(h.seccion) + ' · ' + esc(h.punto) + '</span>' +
+          (h.fecha_compromiso ? '<br><span class="muted">Compromiso: ' + esc(fmtDay(h.fecha_compromiso)) + '</span>' : '') + '</li>';
+      }).join('') + '</ul>' : '<p class="muted">Sin hallazgos: todo cumplió o no aplicó.</p>') + '</div></div>';
+    S.cat.auditoriaSecciones.forEach(function (s) {
+      var pts = S.cat.auditoriaPuntos.filter(function (p) { return p.seccion_id === s.seccion_id; });
+      if (!pts.length) return;
+      html += '<div class="card"><div class="card-h"><div><h2>' + esc(s.nombre) + '</h2></div></div><div class="aps">' + pts.map(function (p) {
+        return audPointHtml(p, S.cat.auditoriaPuntos.indexOf(p) + 1, false);
+      }).join('') + '</div></div>';
+    });
+    return html;
+  }
+  function audFixModal(pid) {
+    var d = S.aud, p = byId('auditoriaPuntos', 'punto_id', pid), a = audAns(pid);
+    modal('Corregir punto', '<p><b>' + esc(p.texto) + '</b></p><div class="field"><span class="lbl">Resultado<span class="req">*</span></span><div class="seg">' + AUD_RES.map(function (r) {
+      return '<label class="' + r[1] + '"><input type="radio" name="m-res" value="' + r[0] + '"' + (a.resultado === r[0] ? ' checked' : '') + '><span>' + r[0] + '</span></label>';
+    }).join('') + '</div></div>' +
+      '<div class="field"><label for="m-ob">Observación</label><textarea id="m-ob" rows="2" maxlength="2000">' + esc(a.observacion || '') + '</textarea></div>' +
+      textArea('m-tx', 'Motivo de la corrección', 'Queda en el historial.', true) +
+      '<p class="muted" style="font-size:12.5px;margin:0">Si deja de ser "No cumple", su hallazgo abierto se cancela. Si pasa a "No cumple", se envía un hallazgo nuevo al comedor.</p>', 'Guardar corrección', false,
+      function (rid) {
+        var res = (document.querySelector('[name="m-res"]:checked') || {}).value;
+        if (!res) throw { code: 'VALIDATION', message: 'Elige el resultado.' };
+        return FH.call('aud.action', { programacion_id: d.programacion_id, accion: 'corregir', punto_id: pid, resultado: res, observacion: document.getElementById('m-ob').value, texto: need(document.getElementById('m-tx').value, 'Escribe el motivo de la corrección.') }, { write: true, requestId: rid })
+          .then(function () { toast('Corrección guardada'); viewAudDetail(d.programacion_id); return null; });
       });
   }
 

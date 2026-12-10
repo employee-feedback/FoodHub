@@ -60,6 +60,11 @@ var TIPO_CAMPOS = {
     { k: 'faltantes', l: 'Faltantes', t: 'calc' },
     { k: 'motivo_ausencia', l: 'Motivo de la ausencia', t: 'select', o: MOTIVOS_AUSENCIA, req: true },
     { k: 'afecto_servicio', l: '¿Afectó el servicio?', t: 'bool', req: true }],
+  // Hallazgo de auditoría: lo crea el sistema al finalizar la auditoría; no se registra a mano.
+  'TIP-AUD': [
+    { k: 'seccion', l: 'Sección', t: 'auto' },
+    { k: 'punto', l: 'Punto auditado', t: 'auto' },
+    { k: 'criterio', l: 'Criterio', t: 'auto' }],
   'TIP-08': [
     { k: 'practica', l: 'Práctica observada', t: 'select', o: ['Uniforme', 'Cofia', 'Cubrebocas', 'Guantes', 'Lavado de manos', 'Otra'], req: true },
     { k: 'area', l: 'Área', t: 'text' },
@@ -353,6 +358,7 @@ function apiIncGet_(user, p) {
     ultimo_uso: toks.map(function (t) { return t.ultimo_uso; }).filter(String).sort().pop() || '' };
   out.alertas = incFlags_(r, pendingExtensions_());
   out.puede = incAllowed_(user, r);
+  if (audIsFinding_(r)) out.auditoria = out.datos.auditoria || '';
   return out;
 }
 
@@ -366,8 +372,8 @@ function incAllowed_(user, r) {
     enlace: open && hasPerm_(user, 'enlace.revocar'),
     nota: r.estado !== INC.CAN && hasPerm_(user, 'incidencia.nota'),
     evidencia: r.estado !== INC.CAN && hasPerm_(user, 'evidencia.subir'),
-    afectacion: open && hasPerm_(user, 'incidencia.afectacion'),
-    reclasificar: open && hasPerm_(user, 'incidencia.reclasificar'),
+    afectacion: open && !audIsFinding_(r) && hasPerm_(user, 'incidencia.afectacion'),
+    reclasificar: open && !audIsFinding_(r) && hasPerm_(user, 'incidencia.reclasificar'),
     cerrar: open && hasPerm_(user, 'incidencia.cerrar'),
     cancelar: open && hasPerm_(user, 'incidencia.cancelar'),
     // Solo el administrador (permiso '*') y solo sobre folios ya cancelados, p. ej. los de prueba.
@@ -387,8 +393,11 @@ function deleteIncident_(r, p, actor, texto) {
   }
   if (!texto) throw new AppError('VALIDATION', 'Escribe el motivo de la eliminación.');
   var fotos = 0;
-  all_('TRX_Evidencias').forEach(function (e) {
+  var evs = all_('TRX_Evidencias');
+  evs.forEach(function (e) {
     if (e.entidad !== 'incidencia' || e.entidad_id !== r.folio || !e.archivo_id) return;
+    // La foto de un hallazgo es la misma de la auditoría: esa no se manda a la papelera.
+    if (evs.some(function (o) { return o.archivo_id === e.archivo_id && o.entidad_id !== r.folio; })) return;
     try { DriveApp.getFileById(e.archivo_id).setTrashed(true); fotos++; } catch (err) { /* ya no existe */ }
   });
   var borrados = {
@@ -423,7 +432,7 @@ function apiIncSummary_(user, p) {
   var out = { abiertas: 0, criticas_abiertas: 0, registradas_mes: 0, cerradas_mes: 0, meses: months, por_mes: {}, recientes: [] };
   months.forEach(function (k) { out.por_mes[k] = {}; });
   var rows = all_('TRX_Incidencias').filter(function (r) {
-    return r.estado !== INC.CAN && canSeePlant_(user, r.planta_id) && (!p.planta_id || r.planta_id === p.planta_id);
+    return r.estado !== INC.CAN && !audIsFinding_(r) && canSeePlant_(user, r.planta_id) && (!p.planta_id || r.planta_id === p.planta_id);
   });
   rows.forEach(function (r) {
     if (isOpen_(r)) { out.abiertas++; if (r.critica === 'SI') out.criticas_abiertas++; }
@@ -461,7 +470,7 @@ function apiIncCreate_(user, p) {
   var srv = catRow_('CAT_Servicios', 'servicio_id', String(p.servicio_id || ''));
   if (!srv || srv.planta_id !== plantaId) throw new AppError('VALIDATION', 'Elige un servicio de esa planta.');
   var tipo = catRow_('CAT_TiposIncidencia', 'tipo_id', String(p.tipo_id || ''));
-  if (!tipo) throw new AppError('VALIDATION', 'Elige el tipo de incumplimiento.');
+  if (!tipo || tipo.tipo_id === HALLAZGO.tipo_id) throw new AppError('VALIDATION', 'Elige el tipo de incumplimiento.');
 
   var det = localToDate_(p.detectada);
   if (det.getTime() > Date.now() + 5 * 60000) throw new AppError('VALIDATION', 'La fecha de detección no puede ser futura.');
@@ -544,7 +553,7 @@ function apiIncAction_(user, p) {
 
   if (accion === 'reclasificar') {
     var tipo = catRow_('CAT_TiposIncidencia', 'tipo_id', String(p.tipo_id || ''));
-    if (!tipo) throw new AppError('VALIDATION', 'Elige el nuevo tipo.');
+    if (!tipo || tipo.tipo_id === HALLAZGO.tipo_id) throw new AppError('VALIDATION', 'Elige el nuevo tipo.');
     if (tipo.tipo_id === r.tipo_id) throw new AppError('VALIDATION', 'Elige un tipo distinto al actual.');
     if (!texto) throw new AppError('VALIDATION', 'Explica por qué se reclasifica.');
     var srv = catRow_('CAT_Servicios', 'servicio_id', r.servicio_id) || {};

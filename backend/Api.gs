@@ -34,6 +34,14 @@ var ROUTES = {
   'admin.params.list': ['usuarios.administrar', apiParamsList_, false],
   'admin.params.save': ['usuarios.administrar', apiParamsSave_, true],
   'admin.notif.list':  ['usuarios.administrar', apiNotifList_, false],
+  'aud.list':          ['auditoria.ver', apiAudList_, false],
+  'aud.get':           ['auditoria.ver', apiAudGet_, false],
+  'aud.schedule':      ['auditoria.programar', apiAudSchedule_, true],
+  'aud.action':        ['auditoria.ver', apiAudAction_, true],       // cada acción revisa su propio permiso
+  'aud.answer':        ['auditoria.realizar', apiAudAnswer_, true],
+  'aud.evidence.add':  ['auditoria.realizar', apiAudEvidAdd_, true],
+  'aud.evidence.get':  ['auditoria.ver', apiAudEvidGet_, false],
+  'aud.evidence.remove': ['auditoria.realizar', apiAudEvidRemove_, true],
   // Concesionario: sin sesión; el enlace del folio (token) se valida en cada acción.
   'prov.get':          [null, apiProvGet_, false],
   'prov.action':       [null, apiProvAction_, false],      // idempotente por dentro

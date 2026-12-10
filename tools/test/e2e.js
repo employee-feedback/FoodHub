@@ -55,7 +55,7 @@ const check = (n, c) => { if (c) { pass++; console.log('  ok   ' + n); } else { 
     await pg.waitForSelector('#l-em');
     await pg.fill('#l-em', email);
     await pg.click('#l-send');
-    await pg.waitForSelector('#l-co, #l-st:not(:empty)');
+    await pg.waitForSelector('#l-co, #l-st .err');   // 'Enviando…' no cuenta: esperar el campo del código o un error
     if (!(await pg.$('#l-co'))) return;
     const code = sim.codeFor(email);
     await pg.fill('#l-co', code || '000000');
@@ -305,6 +305,60 @@ const check = (n, c) => { if (c) { pass++; console.log('  ok   ' + n); } else { 
   await sv.waitForSelector('.tl');
   check('detalle sin desplazamiento horizontal en teléfono', !(await sv.evaluate(() => document.documentElement.scrollWidth > innerWidth)));
   await sv.screenshot({ path: '/tmp/claude-0/e2e_detalle_movil.png', fullPage: true });
+
+  console.log('Enfermería: programa y hace la auditoría mensual en la tablet');
+  sim.advance(61 * 60e3);   // espera entre códigos de acceso
+  const au = await page(820);
+  await au.goto(base);
+  await signIn(au, 'enf.juv@ejemplo.com');
+  await au.waitForSelector('.nav');
+  await au.click('a[href="#calendario"]');
+  await au.waitForSelector('.acards');
+  check('el calendario muestra las plantas sin programar', /Sin programar/.test(await au.textContent('.acards')));
+  await au.click('[data-prog="PLT-JUV"]');
+  await au.waitForSelector('#m-fe');
+  check('al programar ofrece a las enfermeras con acceso a la planta', (await au.$$eval('#m-ev option', o => o.length)) >= 1);
+  await au.fill('#m-ho', '23:30');
+  await au.fill('#m-cp', 'Supervisor del comedor');
+  await au.click('#m-ok');
+  await au.waitForFunction(() => !document.querySelector('.modal-bg') && document.querySelector('.cev'));
+  check('programa la auditoría y aparece en el calendario', true);
+  await au.screenshot({ path: '/tmp/claude-0/e2e_calendario.png', fullPage: true });
+  check('calendario sin desplazamiento horizontal en tablet', !(await au.evaluate(() => document.documentElement.scrollWidth > innerWidth)));
+  await au.click('a.acard.link');
+  await au.waitForSelector('#a-start');
+  await au.click('#a-start');
+  await au.click('#m-ok');
+  await au.waitForSelector('.ap-seg');
+  const pids = await au.$$eval('.ap', els => els.map(e => e.dataset.p));
+  check('muestra los 30 puntos por sección', pids.length === 30);
+  for (const pid of pids) await au.check(`#ap-${pid} input[value="Cumple"]`, { force: true });
+  await au.check('#ap-PTO-007 input[value="No cumple"]', { force: true });
+  await au.fill('#ap-PTO-007 textarea', 'Excremento de roedor en almacén seco');
+  await au.waitForFunction(() => /30 de 30/.test(document.querySelector('#a-prog').textContent));
+  check('el avance se actualiza al marcar', true);
+  await au.click('#a-fin');
+  await au.waitForFunction(() => document.querySelectorAll('.ap.miss').length > 0);
+  const missing = await au.$$eval('.ap.miss', els => els.map(e => e.dataset.p));
+  check('al finalizar marca los puntos que piden foto', missing.includes('PTO-007') && missing.includes('PTO-001'), missing);
+  for (const pid of missing) {
+    await au.setInputFiles(`#ap-${pid} .ap-file`, { name: 'foto.png', mimeType: 'image/png', buffer: makePng(900, 600) });
+    await au.waitForSelector(`#ap-${pid} .ath img`);
+  }
+  check('toma la foto de cada punto', true);
+  await au.waitForFunction(() => /uardad/.test(document.querySelector('#a-save').textContent));
+  await au.screenshot({ path: '/tmp/claude-0/e2e_auditoria_captura.png' });
+  await au.click('#a-fin');
+  await au.waitForSelector('.modal #m-ok');
+  check('resumen antes de finalizar: calificación y 1 hallazgo', /96\.7 %/.test(await au.textContent('.modal')) && /1 hallazgo/.test(await au.textContent('.modal')));
+  await au.click('#m-ok');
+  await au.waitForSelector('.apct');
+  check('finalizada: 96.7 % y el hallazgo con folio AUD-JUV', /96\.7 %/.test(await au.textContent('.apct')) && /AUD-JUV-\d{4}-\d{4}/.test(await au.textContent('#view')));
+  await au.screenshot({ path: '/tmp/claude-0/e2e_auditoria_resultado.png', fullPage: true });
+  check('resultado sin desplazamiento horizontal en tablet', !(await au.evaluate(() => document.documentElement.scrollWidth > innerWidth)));
+  await au.click('.hz a.folio');
+  await au.waitForSelector('.detail');
+  check('el hallazgo abre como folio con enlace a la auditoría', /Hallazgo de la auditoría mensual/.test(await au.textContent('#view')));
 
   console.log('Administrador: eliminar definitivamente un folio de prueba');
   sim.advance(61 * 60e3);   // espera entre códigos de acceso

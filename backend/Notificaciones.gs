@@ -133,6 +133,7 @@ function scheduleReminders_() {
         updateQuiet_('TRX_Incidencias', r.folio, { recordatorio_compromiso: r.fecha_compromiso });
       }
     });
+    scheduleAuditReminders_();
   });
 }
 
@@ -166,6 +167,12 @@ function sendQueue_() {
     .sort(function (a, b) { return a.programada < b.programada ? -1 : 1; }).slice(0, NOTIF_POR_CORRIDA);
   for (var i = 0; i < rows.length; i++) {
     var n = rows[i], tpl = PLANTILLAS[n.plantilla];
+    if (n.entidad === 'auditoria') {
+      var ra = sendAuditNotice_(n);
+      if (ra === 'sin_cuota') { out.sin_cuota = true; out.pendientes += rows.length - i; break; }
+      if (ra === 'enviada') out.enviadas++; else if (ra === 'pendiente') out.pendientes++; else if (ra === 'error') out.errores++;
+      continue;
+    }
     var inc = findBy_('TRX_Incidencias', 'folio', n.entidad_id);
     if (!tpl || !inc || inc.estado === INC.CAN || (tpl.abierto && !isOpen_(inc))) {
       updateQuiet_('SYS_Notificaciones', n.notificacion_id, { estado: NOTIF.OMI, error: 'El folio ya no requiere este aviso.' });
@@ -241,6 +248,7 @@ function resumenDiario() {
   var titles = { prorroga: 'Prórrogas por aprobar', validar: 'Soluciones por validar', vencida: 'Compromisos vencidos', sin_respuesta: 'Sin respuesta del concesionario en el plazo' };
   var base = String(prop_('FRONTEND_URL') || APP.FRONTEND_URL).replace(/\/?$/, '/');
   var who = summaryRecipients_();
+  var sinAuditoria = plantsWithoutAudit_();
   var out = { enviados: 0, sin_cuota: false };
   Object.keys(who).forEach(function (correo) {
     if (out.sin_cuota) return;
@@ -251,19 +259,26 @@ function resumenDiario() {
       plantas.forEach(function (p) { (porPlanta[p] ? porPlanta[p][k] : []).forEach(function (r) { items.push(r); }); });
       if (items.length) sections.push({ t: titles[k], items: items });
     });
+    var sinAud = plantas.filter(function (p) { return sinAuditoria.indexOf(p) >= 0; });
+    if (sinAud.length) sections.push({ t: 'Plantas sin auditoría programada este mes', plantas: sinAud });
     if (!sections.length) return;
     if (MailApp.getRemainingDailyQuota() < 1) { out.sin_cuota = true; return; }
     var name = function (r) { return (catRow_('CAT_Plantas', 'planta_id', r.planta_id) || {}).nombre + ' · ' + ((catRow_('CAT_TiposIncidencia', 'tipo_id', r.tipo_id) || {}).nombre || r.tipo_id); };
+    var plantName = function (p) { return (catRow_('CAT_Plantas', 'planta_id', p) || {}).nombre || p; };
     var text = sections.map(function (s) {
+      if (s.plantas) return s.t + '\n' + s.plantas.map(function (p) { return '- ' + plantName(p) + ' · ' + base + '#calendario'; }).join('\n');
       return s.t + ' (' + s.items.length + ')\n' + s.items.map(function (r) { return '- ' + r.folio + ' · ' + name(r) + ' · ' + base + '#seguimiento/' + r.folio; }).join('\n');
     }).join('\n\n');
-    var html = '<div style="font-family:Arial,sans-serif;font-size:14px;color:#1F2933;max-width:600px"><p>Folios que esperan algo de ti hoy:</p>' + sections.map(function (s) {
+    var html = '<div style="font-family:Arial,sans-serif;font-size:14px;color:#1F2933;max-width:600px"><p>Pendientes de hoy:</p>' + sections.map(function (s) {
+      if (s.plantas) return '<h3 style="font-size:15px;color:#102A43;margin:18px 0 6px">' + escHtml_(s.t) + '</h3><ul style="padding-left:18px;margin:0">' +
+        s.plantas.map(function (p) { return '<li><a href="' + escHtml_(base + '#calendario') + '">' + escHtml_(plantName(p)) + '</a></li>'; }).join('') + '</ul>';
       return '<h3 style="font-size:15px;color:#102A43;margin:18px 0 6px">' + escHtml_(s.t) + ' (' + s.items.length + ')</h3><ul style="padding-left:18px;margin:0">' +
         s.items.map(function (r) { return '<li><a href="' + escHtml_(base + '#seguimiento/' + r.folio) + '">' + escHtml_(r.folio) + '</a> · ' + escHtml_(name(r)) + '</li>'; }).join('') + '</ul>';
     }).join('') + '<p style="color:#52667D;font-size:12px;margin-top:20px">Para entrar se te pedirá tu código de acceso como siempre.</p></div>';
-    var total = sections.reduce(function (s, x) { return s + x.items.length; }, 0);
+    var total = sections.reduce(function (s, x) { return s + (x.items ? x.items.length : 0); }, 0);
+    var asunto = total ? total + (total === 1 ? ' folio pendiente' : ' folios pendientes') : 'auditoría por programar';
     try {
-      MailApp.sendEmail({ to: correo, subject: 'FoodHub · Resumen del día: ' + total + (total === 1 ? ' folio pendiente' : ' folios pendientes'), body: 'Folios que esperan algo de ti hoy:\n\n' + text, htmlBody: html, name: 'FoodHub' });
+      MailApp.sendEmail({ to: correo, subject: 'FoodHub · Resumen del día: ' + asunto, body: 'Pendientes de hoy:\n\n' + text, htmlBody: html, name: 'FoodHub' });
       withLock_(function () {
         insert_('SYS_Notificaciones', { notificacion_id: uid_('NOT'), clave: 'resumen|' + hoy, plantilla: 'resumen', destinatarios: correo, entidad: 'resumen', entidad_id: hoy,
           programada: nowIso_(), enviada: nowIso_(), estado: NOTIF.ENV, error: '', intentos: 1, datos: JSON.stringify({ folios: total }) }, 'sistema');

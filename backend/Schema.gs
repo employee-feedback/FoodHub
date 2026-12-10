@@ -31,9 +31,13 @@ var SCHEMA = {
   TRX_Evidencias:          ['evidencia_id', 'entidad', 'entidad_id', 'archivo_id', 'nombre', 'tipo', 'bytes', 'visible_proveedor', 'retirada', 'motivo_retiro'],
 
   // ---- Auditoría ----
-  AUD_Programacion: ['programacion_id', 'planta_id', 'periodo', 'fecha', 'responsable_enfermeria', 'responsable_servicios', 'contacto_proveedor', 'estado'],
+  // Una fila por planta y mes: es la programación y la auditoría misma (AUD_Auditorias quedó sin uso).
+  AUD_Programacion: ['programacion_id', 'planta_id', 'periodo', 'fecha', 'responsable_enfermeria', 'responsable_servicios', 'contacto_proveedor', 'estado',
+                     'fecha_original', 'programada_en', 'iniciada', 'finalizada', 'finalizada_por', 'resultado', 'hallazgos',
+                     'cancelada', 'cancelada_por', 'motivo_cancelacion', 'recordatorio_previo', 'recordatorio_dia'],
   AUD_Auditorias:   ['auditoria_id', 'programacion_id', 'evaluador', 'participante_proveedor', 'inicio', 'fin', 'avance', 'estado'],
-  AUD_Respuestas:   ['respuesta_id', 'auditoria_id', 'punto_id', 'resultado', 'observacion', 'justificacion', 'folio_generado'],
+  // auditoria_id = programacion_id. Las fotos de cada punto están en TRX_Evidencias (entidad 'auditoria', entidad_id = respuesta_id).
+  AUD_Respuestas:   ['respuesta_id', 'auditoria_id', 'punto_id', 'resultado', 'observacion', 'justificacion', 'folio_generado', 'respondido_en', 'respondido_por'],
 
   // ---- Indicadores y encuesta ----
   IND_MetasPonderaciones:  ['meta_id', 'indicador_id', 'grupo', 'meta', 'peso', 'vigencia', 'estado', 'aprobado_por'],
@@ -52,18 +56,18 @@ var ROLES = {
   adm: { nombre: 'Administrador', permisos: ['*'] },
   enf: { nombre: 'Enfermería', permisos: [
     'catalogo.ver', 'incidencia.crear', 'incidencia.ver', 'incidencia.afectacion', 'incidencia.nota', 'incidencia.cancelar',
-    'enlace.revocar', 'auditoria.realizar', 'evidencia.subir', 'solucion.verificar', 'evaluacion.ver', 'reporte.ver'] },
+    'enlace.revocar', 'auditoria.ver', 'auditoria.realizar', 'auditoria.programar', 'evidencia.subir', 'solucion.verificar', 'evaluacion.ver', 'reporte.ver'] },
   ser: { nombre: 'Servicios', permisos: [
     'catalogo.ver', 'incidencia.crear', 'incidencia.ver', 'incidencia.afectacion', 'incidencia.nota', 'incidencia.cancelar',
     'incidencia.reclasificar', 'incidencia.cerrar',
-    'auditoria.realizar', 'auditoria.programar', 'compromiso.revisar', 'prorroga.aprobar', 'solucion.validar',
+    'auditoria.ver', 'auditoria.corregir', 'compromiso.revisar', 'prorroga.aprobar', 'solucion.validar',
     'enlace.revocar', 'evidencia.subir', 'solucion.verificar', 'evaluacion.ver', 'reporte.ver', 'config.responsables'] }
 };
 
 /** Pantallas del frontend por permiso (el backend vuelve a validar cada acción). */
 var SCREENS = [
   ['inicio', 'evaluacion.ver'], ['nueva', 'incidencia.crear'], ['seguimiento', 'incidencia.ver'],
-  ['auditoria', 'auditoria.realizar'], ['calendario', 'auditoria.realizar'], ['evaluacion', 'evaluacion.ver'],
+  ['auditoria', 'auditoria.ver'], ['calendario', 'auditoria.ver'], ['evaluacion', 'evaluacion.ver'],
   ['reportes', 'reporte.ver'], ['configuracion', 'config.responsables']
 ];
 

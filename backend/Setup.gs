@@ -22,6 +22,7 @@ function setup() {
     ensureSheet_(main, name, SEED[name].headers.concat(STD), report);
     seedIfEmpty_(main, name, SEED[name], report);
   });
+  ensureCatalogRows_(main, report);
   Object.keys(SCHEMA).forEach(function (name) {
     ensureSheet_(main, name, NO_STD[name] ? SCHEMA[name] : SCHEMA[name].concat(STD), report);
   });
@@ -85,4 +86,27 @@ function seedIfEmpty_(ss, name, seed, report) {
   });
   sh.getRange(2, 1, rows.length, rows[0].length).setValues(rows);
   report.push('Catálogo cargado: ' + name + ' (' + rows.length + ' registros)');
+}
+
+/** Filas de catálogo que agrega el código (no vienen del libro de la Fase 2). Se insertan si faltan. */
+var CATALOG_EXTRA = {
+  CAT_Categorias: [{ categoria_id: 'CAT-AUD', nombre: 'Hallazgos de auditoría', orden: '7' }],
+  CAT_TiposIncidencia: [{ tipo_id: 'TIP-AUD', categoria_id: 'CAT-AUD', nombre: 'Hallazgo de auditoría', criterios: '', critico: 'No',
+    campos_especificos: 'Sección, punto auditado y criterio (automáticos)', origen: 'Auditoría mensual' }]
+};
+
+function ensureCatalogRows_(ss, report) {
+  Object.keys(CATALOG_EXTRA).forEach(function (name) {
+    var sh = ss.getSheetByName(name);
+    var headers = sh.getRange(1, 1, 1, sh.getLastColumn()).getValues()[0].map(String);
+    var ids = sh.getLastRow() > 1 ? sh.getRange(2, 1, sh.getLastRow() - 1, 1).getValues().map(function (r) { return String(r[0]); }) : [];
+    var now = nowIso_();
+    CATALOG_EXTRA[name].forEach(function (row) {
+      if (ids.indexOf(String(row[headers[0]])) >= 0) return;
+      var full = { creado_en: now, creado_por: 'setup', actualizado_en: now, actualizado_por: 'setup', version: 1, activo: 'SI' };
+      Object.keys(row).forEach(function (k) { full[k] = row[k]; });
+      sh.appendRow(headers.map(function (h) { return toCell_(full[h]); }));
+      report.push('Catálogo ' + name + ': se agregó ' + row[headers[0]]);
+    });
+  });
 }
