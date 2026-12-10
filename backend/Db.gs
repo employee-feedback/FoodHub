@@ -60,8 +60,37 @@ function cachedAll_(name, seconds) {
   return rows;
 }
 
+// Tablas internas cuyo cambio no afecta lo que se ve en pantalla: no invalidan los resultados guardados.
+var DV_SKIP_ = { SYS_Bitacora: 1, SYS_Sesiones: 1, SYS_Idempotencia: 1, SYS_Notificaciones: 1, SYS_SyncEncuesta: 1, SYS_Contadores: 1 };
+
 function invalidate_(name) {
-  CacheService.getScriptCache().remove('tbl:' + name);
+  var cache = CacheService.getScriptCache();
+  cache.remove('tbl:' + name);
+  if (!DV_SKIP_[name]) cache.put('dv', Utilities.getUuid(), 21600);
+}
+
+/** Marca que cambia con cada escritura de datos: los resultados guardados con otra marca ya no se usan. */
+function dataVersion_() {
+  var cache = CacheService.getScriptCache();
+  var v = cache.get('dv');
+  if (!v) { v = Utilities.getUuid(); cache.put('dv', v, 21600); }
+  return v;
+}
+
+/**
+ * Guarda por 5 minutos el resultado de una consulta pesada (tableros, evaluación, reportes).
+ * La clave incluye al usuario, la fecha y la marca de datos: cualquier escritura la vuelve obsoleta.
+ */
+function cachedResult_(action, user, payload, fn) {
+  var cache = CacheService.getScriptCache();
+  var raw = [action, user.usuario_id, user.rol, user.plantas, isoDate_(new Date()), dataVersion_(), JSON.stringify(payload || {})].join('|');
+  var key = 'res:' + Utilities.base64EncodeWebSafe(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, raw, Utilities.Charset.UTF_8));
+  var hit = cache.get(key);
+  if (hit) return JSON.parse(hit);
+  var result = fn();
+  var json = JSON.stringify(result === undefined ? null : result);
+  if (json.length < 95000) cache.put(key, json, 300);
+  return result;
 }
 
 function findBy_(name, field, value) {

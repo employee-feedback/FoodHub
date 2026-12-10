@@ -57,6 +57,9 @@ var ROUTES = {
   'prov.evidence.get': [null, apiProvEvidGet_, false]
 };
 
+// Consultas pesadas cuyo resultado se guarda unos minutos (se invalida con cualquier escritura de datos).
+var RESULT_CACHE_ = { 'inc.summary': 1, 'inc.list': 1, 'aud.list': 1, 'eva.list': 1, 'eva.get': 1, 'eva.history': 1, 'rep.month': 1 };
+
 function doGet() {
   return json_({ ok: true, data: apiHealth_() });
 }
@@ -88,7 +91,10 @@ function handle_(req) {
   if (route[0] !== 'session' && !hasPerm_(user, route[0])) {
     throw new AppError('FORBIDDEN', 'Tu rol no tiene permiso para esta acción.', 403);
   }
-  if (!route[2]) return route[1](user, payload, req);
+  if (!route[2]) {
+    if (RESULT_CACHE_[action]) return cachedResult_(action, user, payload, function () { return route[1](user, payload, req); });
+    return route[1](user, payload, req);
+  }
   return idempotent_(String(req.requestId || ''), action, user, function () { return route[1](user, payload, req); });
 }
 

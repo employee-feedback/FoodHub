@@ -139,6 +139,13 @@ La hoja de la encuesta solo se lee: FoodHub nunca escribe en ella. El ID de la h
 
 En FoodHub, **Reportes**: elige mes y planta (o todas), **Imprimir o guardar PDF** o **Descargar Excel** (hojas Resumen, Indicadores, Incidencias, Auditorías, Hallazgos y Encuesta).
 
+### Actualización 0.9.1: carga más rápida
+
+Las consultas pesadas (Inicio, Seguimiento, Auditoría, Evaluación y Reportes) se guardan 5 minutos en la caché del servidor. Cualquier registro, respuesta o cambio las renueva de inmediato, así que nunca se muestran datos viejos después de una modificación.
+
+1. **Reemplaza** `Api.gs`, `Config.gs` y `Db.gs`.
+2. **Nueva versión** (no hace falta setup). La URL `/exec` debe decir `"version":"0.9.1"`.
+
 ## Reglas de seguridad
 
 - No compartas la hoja **FoodHub – Base de datos** ni la carpeta **FoodHub – Evidencias** con nadie. Quien pueda editarla se salta las validaciones y la bitácora.

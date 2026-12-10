@@ -36,8 +36,8 @@
     var s = FH.Session.get();
     if (!s) return showLogin();
     root('<div class="loading">Verificando tu sesión…</div>');
-    FH.call('auth.me').then(function (me) { S.me = me; return loadCatalog(); })
-      .then(render).catch(function (e) { showLogin(e.code === 'AUTH' ? e.message : 'No se pudo verificar la sesión: ' + e.message); });
+    // Perfil y catálogos se piden al mismo tiempo: una espera en lugar de dos.
+    Promise.all([FH.call('auth.me'), loadCatalog()]).then(function (r) { S.me = r[0]; render(); }).catch(function (e) { showLogin(e.code === 'AUTH' ? e.message : 'No se pudo verificar la sesión: ' + e.message); });
   }
 
   function loadCatalog() { return FH.call('catalog.get').then(function (c) { S.cat = c; if (c.plantas.length === 1) S.plant = c.plantas[0].planta_id; }); }
@@ -403,7 +403,7 @@
       '<div class="card"><div class="card-h"><div><h2>' + I('list', 18) + 'Incidencias recientes</h2><p>Las últimas registradas en tus plantas</p></div>' +
       (S.me.pantallas.indexOf('seguimiento') >= 0 ? '<a class="btn sm" href="#seguimiento">Ver todas' + I('arrow-right', 16) + '</a>' : '') + '</div>' +
       '<div class="tablewrap" id="recent"><div class="loading">Cargando…</div></div></div>');
-    FH.call('inc.summary', { planta_id: S.plant || '' }).then(function (d) {
+    FH.cached('inc.summary', { planta_id: S.plant || '' }, function (d) {
       if (!$('#k-ab')) return;
       $('#k-ab').textContent = d.abiertas; $('#k-cr').textContent = d.criticas_abiertas;
       $('#k-me').textContent = d.registradas_mes; $('#k-ce').textContent = d.cerradas_mes;
@@ -641,7 +641,7 @@
       '</div></div>' +
       '<div class="card"><div class="card-h"><div><h2 id="s-count">Cargando…</h2></div></div><div class="tablewrap" id="s-tbl"><div class="loading">Cargando…</div></div></div>');
     var load = function () {
-      FH.call('inc.list', { planta_id: S.plant || '', estado: f.estado, canceladas: f.estado === 'Cancelada', alerta: f.alerta, categoria_id: f.cat, tipo_id: f.tipo, desde: f.desde, hasta: f.hasta, critica: f.crit }).then(function (d) {
+      FH.cached('inc.list', { planta_id: S.plant || '', estado: f.estado, canceladas: f.estado === 'Cancelada', alerta: f.alerta, categoria_id: f.cat, tipo_id: f.tipo, desde: f.desde, hasta: f.hasta, critica: f.crit }, function (d) {
         S.segRows = d.rows;
         draw(d);
       }).catch(function (e) { if ($('#s-tbl')) $('#s-tbl').innerHTML = '<p class="err" style="padding:16px">' + esc(e.message) + '</p>'; });
@@ -986,7 +986,7 @@
     var t = $('#m-today'); if (t) t.onclick = function () { S.audPer = S.audActual; redraw(); };
   }
   function loadAudList(then) {
-    FH.call('aud.list', { periodo: S.audPer || '', planta_id: S.plant || '' }).then(function (d) {
+    FH.cached('aud.list', { periodo: S.audPer || '', planta_id: S.plant || '' }, function (d) {
       S.audPer = d.periodo; S.audActual = d.actual; S.audList = d; then(d);
     }).catch(function (e) { if ($('#a-body')) $('#a-body').innerHTML = '<p class="err">' + esc(e.message) + '</p>'; });
   }
@@ -1413,7 +1413,7 @@
     view(head('Evaluación mensual', 'Calificación automática del servicio: incidencias, auditoría y encuesta') + evaTabs('mes') + '<div id="e-body"><div class="loading">Cargando…</div></div>');
     bindEvaTabs();
     if (S.plant) return evaDetail(S.plant, S.evaPer || '', false);
-    FH.call('eva.list', { periodo: S.evaPer || '' }).then(function (d) {
+    FH.cached('eva.list', { periodo: S.evaPer || '' }, function (d) {
       S.evaPer = d.periodo; S.evaActual = d.actual;
       if (!$('#e-body')) return;
       var t = d.todas;
@@ -1459,7 +1459,7 @@
 
   function evaDetail(plantaId, per, standalone) {
     if (standalone) view('<div id="e-body"><div class="loading">Cargando…</div></div>');
-    FH.call('eva.get', { planta_id: plantaId, periodo: per }).then(function (r) {
+    FH.cached('eva.get', { planta_id: plantaId, periodo: per }, function (r) {
       S.evaPer = r.periodo;
       if (!$('#e-body')) return;
       var redraw = function () { standalone ? (location.hash = '#evaluacion/' + plantaId + '/' + S.evaPer) : viewEvaluacion('evaluacion', ''); };
@@ -1516,7 +1516,7 @@
   function evaHistory() {
     view(head('Evaluación mensual', 'Histórico de la calificación por planta') + evaTabs('hist') + '<div id="e-body"><div class="loading">Cargando…</div></div>');
     bindEvaTabs();
-    FH.call('eva.history', {}).then(function (d) {
+    FH.cached('eva.history', {}, function (d) {
       if (!$('#e-body')) return;
       var rows = d.rows.filter(function (r) { return !S.plant || r.planta_id === S.plant; });
       var cell = function (x) { return x ? '<b>' + esc(pctTxt(x.global)) + '</b><br>' + clasPill(x.clasificacion) + (x.estado !== 'Cerrada' ? ' <small class="muted">' + esc(x.estado.toLowerCase()) + '</small>' : '') : '<span class="muted">—</span>'; };
@@ -1544,7 +1544,7 @@
     view(head('Reportes', 'Reporte mensual del servicio de comedor: imprímelo o guárdalo en PDF, o descárgalo en Excel') +
       '<div id="r-ctl" class="no-print"></div><div id="r-doc" class="rdoc"><div class="loading">Cargando…</div></div>');
     var per = S.repPer || S.evaPer || '';
-    FH.call('rep.month', { periodo: per, planta_id: S.plant || '' }).then(function (d) {
+    FH.cached('rep.month', { periodo: per, planta_id: S.plant || '' }, function (d) {
       S.repPer = d.periodo; S.rep = d;
       if (!$('#r-doc')) return;
       var actual = nowLocal().slice(0, 7);
