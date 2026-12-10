@@ -744,13 +744,13 @@ const d1 = ev.grupos.find(g => g.id === 'SRV').indicadores.find(i => i.id === 'D
 check('indicador: (días − servicios afectados) ÷ días', d1.valor === Math.round(Math.max(0, ev.dias_operacion - d1.servicios_con) / ev.dias_operacion * 1000) / 10, d1);
 {
   const srv = vm.runInContext(`all_('CAT_Servicios').filter(function (x) { return x.planta_id === 'PLT-JUV'; })`, ctx);
-  const des = srv.filter(x => x.servicio === 'Desayuno'), com = srv.find(x => x.servicio === 'Comida');
+  const cenas = srv.filter(x => x.servicio === 'Cena' && x.dias_operacion === 'L-V'), com = srv.find(x => x.servicio === 'Comida');
   const antes = call('eva.get', { planta_id: 'PLT-JUV', periodo: perA }, enfE).data.grupos.find(g => g.id === 'SRV').indicadores.find(i => i.id === 'D-03');
   const mk = (f, sv) => vm.runInContext(`insert_('TRX_Incidencias', { folio: '${f}', planta_id: 'PLT-JUV', servicio_id: '${sv}', tipo_id: 'TIP-04', categoria_id: 'CAT-SER', estado: 'Registrada', dia_operativo: '${perA}-02', detectada: '${perA}-02T08:00:00-06:00', registrada: '${perA}-02T08:00:00-06:00' }, 'prueba')`, ctx);
-  mk('INC-JUV-MEAL-1', des[0].servicio_id); mk('INC-JUV-MEAL-2', des[des.length - 1].servicio_id); mk('INC-JUV-MEAL-3', com.servicio_id);
+  mk('INC-JUV-MEAL-1', cenas[0].servicio_id); mk('INC-JUV-MEAL-2', cenas[0].servicio_id); mk('INC-JUV-MEAL-3', cenas[1].servicio_id); mk('INC-JUV-MEAL-4', com.servicio_id);
   const desp = call('eva.get', { planta_id: 'PLT-JUV', periodo: perA }, enfE).data.grupos.find(g => g.id === 'SRV').indicadores.find(i => i.id === 'D-03');
-  check('desayuno y comida el mismo día restan 2; el mismo desayuno repetido (otro turno) cuenta 1', desp.servicios_con - antes.servicios_con === 2, [antes.servicios_con, desp.servicios_con, desp.detalle]);
-  ['INC-JUV-MEAL-1', 'INC-JUV-MEAL-2', 'INC-JUV-MEAL-3'].forEach(f => vm.runInContext(`deleteWhere_('TRX_Incidencias', 'folio', '${f}')`, ctx));
+  check('cada horario resta aparte (2 cenas + comida = 3); el mismo horario reportado dos veces cuenta 1', desp.servicios_con - antes.servicios_con === 3, [antes.servicios_con, desp.servicios_con, desp.detalle]);
+  ['INC-JUV-MEAL-1', 'INC-JUV-MEAL-2', 'INC-JUV-MEAL-3', 'INC-JUV-MEAL-4'].forEach(f => vm.runInContext(`deleteWhere_('TRX_Incidencias', 'folio', '${f}')`, ctx));
 }
 vm.runInContext(`insert_('TRX_Incidencias', { folio: 'INC-JUV-PRUEBA-01', planta_id: 'PLT-JUV', tipo_id: 'TIP-01', categoria_id: 'CAT-SER', estado: 'Cerrada', dia_operativo: '${perA}-01', detectada: '${perA}-01T13:00:00-06:00' }, 'x')`, ctx);
 ev = call('eva.get', { planta_id: 'PLT-JUV', periodo: perA }, enfE).data;

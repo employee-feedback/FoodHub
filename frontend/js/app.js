@@ -1571,7 +1571,7 @@
     var multi = d.plantas.length > 1;
     var out = '<header class="rh"><div><span class="rk"><img class="rep-logo" src="img/logo.png?v=2" alt="Food Track"> Reporte mensual del servicio de comedor</span><h2>' + esc(repTitle(d)) + ' · ' + esc(perLabel(d.periodo)) + '</h2></div>' +
       '<div class="rmeta">Generado el ' + esc(fmtDate(d.generado)) + '<br>por ' + esc(d.generado_por) + '</div></header>';
-    out += '<section><h3>Cómo se calcula</h3><p class="rsmall">Seis grupos con los pesos del formato de evaluación (25/20/20/15/10/10). Incidencias: días de operación menos servicios afectados (cada comida con falla resta una vez; el mismo servicio reportado varias veces cuenta una), entre días de operación; cuentan aunque ya estén cerradas. ' +
+    out += '<section><h3>Cómo se calcula</h3><p class="rsmall">Seis grupos con los pesos del formato de evaluación (25/20/20/15/10/10). Incidencias: días de operación menos servicios afectados (cada servicio con falla, según su horario, resta una vez; el mismo servicio reportado varias veces cuenta una), entre días de operación; cuentan aunque ya estén cerradas. ' +
       'Auditoría: Cumple ÷ (Cumple + No cumple) por sección. Encuesta: % de respuestas con 4 o 5 y % sin queja de sabor, porción o temperatura. Clasificación: Excelente ≥ 90 %, Satisfactorio ≥ 80 %, Requiere mejora ≥ 70 %, Crítico &lt; 70 %. ' +
       'Con comensales sin comida o intoxicación en el mes: plan de acción obligatorio y máximo Satisfactorio.</p></section>';
     if (multi && d.todas) {

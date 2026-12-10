@@ -4,7 +4,7 @@
  * - Pesos y umbrales del Excel original: 25/20/20/15/10/10 y 90/80/70.
  * - Cada grupo = promedio de sus indicadores con dato. Global = Σ peso × grupo ÷ Σ pesos de grupos con dato.
  * - Incidencias: 100 × (días de operación − servicios afectados) ÷ días de operación, mínimo 0 (decidido 10 dic 2026).
- *   Servicio afectado = día + comida (desayuno, comida, cena…); el mismo servicio reportado varias veces cuenta una.
+ *   Servicio afectado = día + horario de la matriz (cena 18:00 y cena 20:00 son dos); el mismo horario reportado varias veces cuenta una.
  *   Se divide entre días, no entre todos los servicios, para no inflar el resultado. Cada planta se evalúa por separado.
  *   Cuentan todas las incidencias válidas (abiertas o cerradas); las canceladas y los hallazgos de auditoría no.
  * - Días de operación: lunes a viernes; sábado y domingo solo si ese día hubo incidencia o respuestas de la encuesta de esa planta.
@@ -45,8 +45,8 @@ function round1_(x) { return x === null || x === undefined ? null : Math.round(x
 function lastDay_(periodo) { var p = periodo.split('-').map(Number); return addDays_(periodo + '-01', new Date(Date.UTC(p[0], p[1], 0)).getUTCDate() - 1); }
 function prevPeriod_(periodo) { return addDays_(periodo + '-01', -1).slice(0, 7); }
 function nextPeriod_(periodo) { return addDays_(lastDay_(periodo), 1).slice(0, 7); }
-/** Comida del folio (desayuno, comida, cena…): los turnos de la misma comida cuentan como un solo servicio afectado. */
-function evaMeal_(r, D) { return (D.comidas && D.comidas[r.servicio_id]) || r.servicio_id || 'sin servicio'; }
+/** Servicio del folio (cada horario de la matriz cuenta por separado; decidido 10 dic 2026). */
+function evaMeal_(r) { return r.servicio_id || 'sin servicio'; }
 function evaClass_(pct) { if (pct === null) return ''; for (var i = 0; i < EVA_UMBRALES.length; i++) if (pct >= EVA_UMBRALES[i][1]) return EVA_UMBRALES[i][0]; return 'Crítico'; }
 function evaId_(plantaId, periodo) { return 'EVA-' + plantaId + '-' + periodo; }
 
@@ -62,7 +62,6 @@ function evaData_() {
     aud: all_('AUD_Programacion').filter(function (a) { return a.activo !== 'NO'; }),
     compOriginal: comp,
     secciones: cachedAll_('AUD_Secciones'),
-    comidas: (function () { var m = {}; cachedAll_('CAT_Servicios').forEach(function (x) { m[x.servicio_id] = String(x.servicio || '').toLowerCase(); }); return m; })(),
     tipos: cachedAll_('CAT_TiposIncidencia'),
     hoy: nowIso_().slice(0, 10)
   };
@@ -115,9 +114,9 @@ function evaCompute_(plantaId, periodo, D) {
     var inds = g.ind.map(function (ind) {
       if (ind.tipos) {
         var rows = incs.filter(function (r) { return ind.tipos.indexOf(r.tipo_id) >= 0; });
-        // Cada servicio afectado (día + comida) resta una vez; el mismo servicio reportado varias veces cuenta una.
+        // Cada servicio afectado (día + horario) resta una vez; el mismo horario reportado varias veces cuenta una.
         var con = {}, dset = {};
-        rows.forEach(function (r) { con[incDay_(r) + '|' + evaMeal_(r, D)] = 1; dset[incDay_(r)] = 1; });
+        rows.forEach(function (r) { con[incDay_(r) + '|' + evaMeal_(r)] = 1; dset[incDay_(r)] = 1; });
         var k = Object.keys(con).length, kd = Object.keys(dset).length;
         return { id: ind.id, fuente: 'incidencias', nombre: ind.nombre, valor: nd ? round1_(Math.max(0, nd - k) / nd * 100) : null,
           detalle: !nd ? 'Sin días de operación' : !k ? nd + ' días de operación sin incidencia' :
