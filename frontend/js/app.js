@@ -47,12 +47,12 @@
 
   // ---------------- inicio de sesión (código por correo) ----------------
   var L = { correo: '' };
-  function brandMark() { return '<span class="mark"><img src="img/icono.png" alt=""></span>'; }
+  function brandMark() { return '<span class="mark"><img src="img/icono.png?v=2" alt=""></span>'; }
   function loginShell(inner, msg) {
-    root('<div class="login"><aside class="l-side"><div class="brand">' + brandMark() + '<div class="txt logo-card"><img src="img/logo.png" alt="Food Track"></div>' + '</div>' +
+    root('<div class="login"><aside class="l-side"><div class="brand">' + brandMark() + '<div class="txt logo-card"><img src="img/logo.png?v=2" alt="Food Track"></div>' + '</div>' +
       '<div><h2>Seguimiento del servicio de comedor en las cuatro plantas.</h2><p>Incidencias, auditorías mensuales y evaluación del proveedor en un solo lugar.</p></div>' +
       '<ul class="l-list"><li>' + I('map-pin', 18) + 'Cantera · Barrancas · Juventud · Américas</li><li>' + I('shield-check', 18) + 'Acceso solo para personal autorizado</li></ul></aside>' +
-      '<main class="l-main"><div class="card"><div class="brand l-brand-m" style="padding:0"><img class="logo-full" src="img/logo.png" alt="Food Track"></div>' +
+      '<main class="l-main"><div class="card"><div class="brand l-brand-m" style="padding:0"><img class="logo-full" src="img/logo.png?v=2" alt="Food Track"></div>' +
       (msg ? '<div class="alert" role="alert">' + I('circle-alert', 18) + '<span>' + esc(msg) + '</span></div>' : '') + inner +
       '<p class="muted" style="font-size:12.5px">Solo pueden entrar los correos dados de alta por el administrador. El proveedor responde desde el enlace que recibe por correo.</p>' +
       '</div></main></div>');
@@ -126,7 +126,7 @@
     var item = function (n) { return '<a href="#' + n[0] + '" class="' + (v === n[0] ? 'on' : '') + '"' + (v === n[0] ? ' aria-current="page"' : '') + ' title="' + n[1] + '">' + I(n[2], 20) + '<span>' + n[1] + '</span></a>'; };
     var main = nav.filter(function (n) { return n[0] !== 'configuracion'; }), admin = nav.filter(function (n) { return n[0] === 'configuracion'; });
     root('<div class="app' + (mini ? ' mini' : '') + '" id="app"><aside class="side" aria-label="Navegación principal">' +
-      '<div class="brand">' + brandMark() + '<div class="txt logo-card"><img src="img/logo.png" alt="Food Track"></div>' + '</div>' +
+      '<div class="brand">' + brandMark() + '<div class="txt logo-card"><img src="img/logo.png?v=2" alt="Food Track"></div>' + '</div>' +
       '<nav class="nav"><div class="sec-t">Operación</div>' + main.map(item).join('') + (admin.length ? '<div class="sec-t">Administración</div>' + admin.map(item).join('') : '') + '</nav>' +
       '<div class="side-foot"><button class="collapse" id="nav-toggle" type="button" aria-label="' + (mini ? 'Expandir menú' : 'Contraer menú') + '">' + I(mini ? 'panel-left-open' : 'panel-left-close', 20) + '<span>' + (mini ? 'Expandir menú' : 'Contraer menú') + '</span></button>' +
       '<div class="me"><span class="avatar" aria-hidden="true">' + esc(initials(who)) + '</span><div class="who"><b>' + esc(who) + '</b><span>' + esc(S.me.rol_nombre) + '</span></div>' +
@@ -1569,7 +1569,7 @@
   }
   function repDoc(d) {
     var multi = d.plantas.length > 1;
-    var out = '<header class="rh"><div><span class="rk"><img class="rep-logo" src="img/logo.png" alt="Food Track"> Reporte mensual del servicio de comedor</span><h2>' + esc(repTitle(d)) + ' · ' + esc(perLabel(d.periodo)) + '</h2></div>' +
+    var out = '<header class="rh"><div><span class="rk"><img class="rep-logo" src="img/logo.png?v=2" alt="Food Track"> Reporte mensual del servicio de comedor</span><h2>' + esc(repTitle(d)) + ' · ' + esc(perLabel(d.periodo)) + '</h2></div>' +
       '<div class="rmeta">Generado el ' + esc(fmtDate(d.generado)) + '<br>por ' + esc(d.generado_por) + '</div></header>';
     out += '<section><h3>Cómo se calcula</h3><p class="rsmall">Seis grupos con los pesos del formato de evaluación (25/20/20/15/10/10). Incidencias: % de días de operación sin ese tipo de falla (cuentan aunque ya estén cerradas). ' +
       'Auditoría: Cumple ÷ (Cumple + No cumple) por sección. Encuesta: % de respuestas con 4 o 5 y % sin queja de sabor, porción o temperatura. Clasificación: Excelente ≥ 90 %, Satisfactorio ≥ 80 %, Requiere mejora ≥ 70 %, Crítico &lt; 70 %. ' +
