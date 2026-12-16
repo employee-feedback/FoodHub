@@ -1857,7 +1857,7 @@ var SEED = {
     "Cambio de menú",
     "2.1, 2.2, 2.3, 2.4",
     "No",
-    "Componente (proteína, guarnición, verdura, fruta, postre, bebida); qué estaba publicado; qué se sirvió; ¿hubo aviso previo? sí/no; fecha y hora del aviso; a quién se avisó; equivalencia: pendiente de dictamen",
+    "Componente (plato fuerte, guarnición, verdura, fruta, postre, bebida); qué estaba publicado; qué se sirvió; ¿hubo aviso previo? sí/no; fecha y hora del aviso; a quién se avisó; equivalencia: pendiente de dictamen",
     "Excel: Cambio de menú"
    ],
    [

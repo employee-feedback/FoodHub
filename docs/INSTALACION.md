@@ -160,6 +160,13 @@ El aviso de cada incidencia nueva y el correo de hallazgos de auditoría van al 
 1. **Reemplaza** `Notificaciones.gs`, `Auditoria.gs` y `Config.gs`.
 2. **Nueva versión** (no hace falta setup). La URL `/exec` debe decir `"version":"0.9.3"`.
 
+### Actualización 0.9.4: "Plato fuerte" en lugar de "Proteína"
+
+En el tipo Cambio de menú, el componente "Proteína" ahora se llama "Plato fuerte". Las incidencias que ya decían "Proteína" se guardan como "Plato fuerte" si se editan.
+
+1. **Reemplaza** `Incidencias.gs` y `Config.gs`.
+2. **Nueva versión** (no hace falta setup). La URL `/exec` debe decir `"version":"0.9.4"`.
+
 ## Reglas de seguridad
 
 - No compartas la hoja **FoodHub – Base de datos** ni la carpeta **FoodHub – Evidencias** con nadie. Quien pueda editarla se salta las validaciones y la bitácora.

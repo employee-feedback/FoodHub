@@ -38,7 +38,7 @@ var TIPO_CAMPOS = {
     { k: 'hora_cierre_programada', l: 'Hora programada de cierre', t: 'auto' },
     { k: 'hora_real_cierre', l: 'Hora real de cierre', t: 'time', req: true }],
   'TIP-04': [
-    { k: 'componente', l: 'Componente', t: 'select', o: ['Proteína', 'Guarnición', 'Verdura', 'Fruta', 'Postre', 'Bebida'], req: true },
+    { k: 'componente', l: 'Componente', t: 'select', o: ['Plato fuerte', 'Guarnición', 'Verdura', 'Fruta', 'Postre', 'Bebida'], antes: { 'Proteína': 'Plato fuerte' }, req: true },
     { k: 'publicado', l: 'Qué estaba publicado', t: 'text' },
     { k: 'servido', l: 'Qué se sirvió', t: 'text' },
     { k: 'aviso_previo', l: '¿Hubo aviso previo?', t: 'bool' },
@@ -206,7 +206,7 @@ function validateDatos_(tipoId, datos, ctx) {
     var v = datos[f.k];
     if (f.t === 'num') v = cleanNum_(v, f.l);
     else if (f.t === 'bool') { v = v === true ? 'Sí' : v === false ? 'No' : String(v || ''); if (v && SI_NO.indexOf(v) < 0) throw new AppError('VALIDATION', f.l + ': responde Sí o No.'); }
-    else if (f.t === 'select') { v = String(v || ''); if (v && f.o.indexOf(v) < 0) throw new AppError('VALIDATION', f.l + ': elige una opción de la lista.'); }
+    else if (f.t === 'select') { v = String(v || ''); if (f.antes && f.antes[v]) v = f.antes[v]; if (v && f.o.indexOf(v) < 0) throw new AppError('VALIDATION', f.l + ': elige una opción de la lista.'); }
     else if (f.t === 'time') { v = String(v || ''); if (v && minutesOf_(v) === null) throw new AppError('VALIDATION', f.l + ': hora no válida.'); }
     else if (f.t === 'datetime') { v = String(v || '').slice(0, 16); if (v) localToDate_(v); }
     else if (f.t === 'turno') {
