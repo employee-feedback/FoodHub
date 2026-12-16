@@ -158,7 +158,9 @@ function audAllowed_(user, a) {
     finalizar: a.estado === AUD.CUR && open && hasPerm_(user, 'auditoria.realizar'),
     reprogramar: a.estado === AUD.PRG && open && hasPerm_(user, 'auditoria.programar'),
     cancelar: open && hasPerm_(user, 'auditoria.programar'),
-    corregir: a.estado === AUD.FIN && hasPerm_(user, 'auditoria.corregir')
+    corregir: a.estado === AUD.FIN && hasPerm_(user, 'auditoria.corregir'),
+    // Solo el administrador (permiso '*'), p. ej. para auditorías de prueba. En cualquier estado.
+    eliminar: hasPerm_(user, 'auditoria.eliminar')
   };
 }
 
@@ -208,12 +210,13 @@ function apiAudAction_(user, p) {
   var accion = String(p.accion || '');
   if (!can.hasOwnProperty(accion) || accion === 'responder') throw new AppError('BAD_REQUEST', 'Acción desconocida.');
   if (!can[accion]) {
-    var perm = { iniciar: 'auditoria.realizar', finalizar: 'auditoria.realizar', reprogramar: 'auditoria.programar', cancelar: 'auditoria.programar', corregir: 'auditoria.corregir' }[accion];
+    var perm = { iniciar: 'auditoria.realizar', finalizar: 'auditoria.realizar', reprogramar: 'auditoria.programar', cancelar: 'auditoria.programar', corregir: 'auditoria.corregir', eliminar: 'auditoria.eliminar' }[accion];
     if (!hasPerm_(user, perm)) throw new AppError('FORBIDDEN', 'Tu rol no tiene permiso para esta acción.', 403);
     var v = audView_(a);
     if (v.estado === 'Sin dato' && a.estado !== AUD.CAN) throw new AppError('VALIDATION', 'Ese mes ya terminó: la auditoría quedó sin dato.');
     throw new AppError('VALIDATION', 'La auditoría está ' + a.estado.toLowerCase() + '; ya no admite esa acción.');
   }
+  if (accion === 'eliminar') return audDelete_(a, p, user.correo, cleanText_(p.texto, INC_TEXT_MAX));
   if (p.version !== undefined && p.version !== null && accion !== 'corregir' && Number(p.version) !== Number(a.version)) {
     throw new AppError('CONFLICT', 'Otra persona modificó esta auditoría. Recarga para ver la versión actual.', 409);
   }
@@ -401,6 +404,46 @@ function audCorrect_(user, a, p, motivo) {
   updateQuiet_('AUD_Programacion', a.programacion_id, { resultado: JSON.stringify(score), hallazgos: abiertos });
   logEvent_(actor, 'auditoria.corregir', 'auditoria', a.programacion_id, { punto_id: punto.punto_id, resultado: r.resultado }, { resultado: resultado, motivo: motivo, hallazgos_nuevos: nuevos });
   return { programacion_id: a.programacion_id, resultado: score, hallazgos: nuevos };
+}
+
+// ---------------- eliminar (solo administrador) ----------------
+
+/**
+ * Eliminación definitiva de una auditoría (p. ej. de prueba). Antes hay que cancelar sus hallazgos.
+ * Borra los hallazgos cancelados (como "Eliminar definitivamente" de un folio), las respuestas, las fotos
+ * (a la papelera de Drive), el historial, los avisos y la programación. Deja de contar en la evaluación.
+ * En la bitácora queda quién la eliminó, cuándo, por qué y una copia del registro.
+ */
+function audDelete_(a, p, actor, texto) {
+  if (String(p.confirmar || '').trim().toUpperCase() !== 'ELIMINAR') {
+    throw new AppError('VALIDATION', 'Para confirmar, escribe ELIMINAR.');
+  }
+  if (!texto) throw new AppError('VALIDATION', 'Escribe el motivo de la eliminación.');
+  var hall = all_('TRX_Incidencias').filter(function (x) { return audIsFinding_(x) && parseJson_(x.datos).auditoria === a.programacion_id; });
+  var vivos = hall.filter(function (x) { return x.estado !== INC.CAN; });
+  if (vivos.length) {
+    throw new AppError('VALIDATION', 'Primero cancela sus hallazgos: ' + vivos.map(function (x) { return x.folio; }).join(', ') + '.');
+  }
+  hall.forEach(function (x) { deleteIncident_(x, { confirmar: x.folio }, actor, 'Se eliminó la auditoría: ' + texto); });
+  var resp = all_('AUD_Respuestas').filter(function (r) { return r.auditoria_id === a.programacion_id; });
+  var ids = {}; resp.forEach(function (r) { ids[r.respuesta_id] = 1; });
+  var fotos = 0, evs = 0;
+  all_('TRX_Evidencias').filter(function (e) { return e.entidad === 'auditoria' && ids[e.entidad_id]; }).forEach(function (e) {
+    if (e.archivo_id) { try { DriveApp.getFileById(e.archivo_id).setTrashed(true); fotos++; } catch (err) { /* ya no existe */ } }
+  });
+  Object.keys(ids).forEach(function (id) { evs += deleteWhere_('TRX_Evidencias', 'entidad_id', id); });
+  var borrados = {
+    hallazgos: hall.map(function (x) { return x.folio; }),
+    respuestas: deleteWhere_('AUD_Respuestas', 'auditoria_id', a.programacion_id),
+    evidencias: evs, fotos_a_papelera: fotos,
+    historial: deleteWhere_('TRX_HistorialIncidencia', 'folio', a.programacion_id),
+    avisos: deleteWhere_('SYS_Notificaciones', 'entidad_id', a.programacion_id)
+  };
+  var copia = {};
+  Object.keys(a).forEach(function (k) { if (k !== '_row') copia[k] = a[k]; });
+  deleteWhere_('AUD_Programacion', 'programacion_id', a.programacion_id);
+  logEvent_(actor, 'auditoria.eliminar', 'auditoria', a.programacion_id, copia, { motivo: texto, borrados: borrados });
+  return { programacion_id: a.programacion_id, eliminado: true };
 }
 
 // ---------------- fotos de la auditoría ----------------

@@ -167,6 +167,13 @@ En el tipo Cambio de menú, el componente "Proteína" ahora se llama "Plato fuer
 1. **Reemplaza** `Incidencias.gs` y `Config.gs`.
 2. **Nueva versión** (no hace falta setup). La URL `/exec` debe decir `"version":"0.9.4"`.
 
+### Actualización 0.9.5: eliminar auditorías (solo administrador)
+
+En el detalle de una auditoría, el administrador ve **Eliminar auditoría** (p. ej. para las de prueba). Antes hay que cancelar sus hallazgos. Borra la auditoría, sus respuestas, fotos, historial y hallazgos, y deja de contar en la evaluación. Queda en la bitácora.
+
+1. **Reemplaza** `Auditoria.gs` y `Config.gs`.
+2. **Nueva versión** (no hace falta setup). La URL `/exec` debe decir `"version":"0.9.5"`.
+
 ## Reglas de seguridad
 
 - No compartas la hoja **FoodHub – Base de datos** ni la carpeta **FoodHub – Evidencias** con nadie. Quien pueda editarla se salta las validaciones y la bitácora.

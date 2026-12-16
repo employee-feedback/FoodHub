@@ -1131,6 +1131,7 @@
       '<div class="row">' + acts + '</div>' + (d.fecha !== d.fecha_original ? '<p class="muted" style="margin-top:10px;font-size:13px">Fecha original: ' + esc(fmtDate(d.fecha_original)) + '</p>' : '') + '</div>';
     if (d.estado === 'En curso') body += audCapture(acts);
     if (d.estado === 'Finalizada') body += audResult();
+    if (p.eliminar) body += '<div class="row" style="justify-content:flex-end;margin-bottom:14px"><button class="btn ghost dan" type="button" id="a-del">' + I('trash-2', 18) + 'Eliminar auditoría</button></div>';
     if (d.historial.length) body += '<div class="card"><div class="card-h"><div><h2>' + I('history', 18) + 'Historial</h2></div></div><ol class="tl">' + d.historial.slice().reverse().map(function (h) {
       var extra = '';
       if (h.accion === 'nota') extra = '<p class="pre">' + esc(h.despues) + '</p>';
@@ -1259,6 +1260,17 @@
         function (rid) {
           return FH.call('aud.action', { programacion_id: d.programacion_id, accion: 'cancelar', texto: need(document.getElementById('m-tx').value, 'Escribe el motivo de la cancelación.'), version: d.version }, { write: true, requestId: rid })
             .then(function () { toast('Auditoría cancelada'); viewAudDetail(d.programacion_id); return null; });
+        });
+    });
+    b('#a-del', function () {
+      modal('Eliminar auditoría', '<div class="note warn">' + I('triangle-alert', 18) + '<div><b>Esto no se puede deshacer</b>Se borran la auditoría, sus respuestas, fotos e historial, y sus hallazgos (deben estar cancelados). Deja de contar en la evaluación del mes. En la bitácora queda quién la eliminó, cuándo y por qué.</div></div>' +
+        textArea('m-tx', 'Motivo', 'Por ejemplo: auditoría de prueba.', true) +
+        '<div class="field"><label for="m-cf">Escribe <b>ELIMINAR</b> para confirmar<span class="req">*</span></label><input id="m-cf" autocomplete="off" spellcheck="false"></div>', 'Eliminar auditoría', true,
+        function (rid) {
+          var cf = document.getElementById('m-cf').value.trim();
+          if (cf.toUpperCase() !== 'ELIMINAR') throw { code: 'VALIDATION', message: 'Escribe ELIMINAR para confirmar.' };
+          return FH.call('aud.action', { programacion_id: d.programacion_id, accion: 'eliminar', texto: need(document.getElementById('m-tx').value, 'Escribe el motivo de la eliminación.'), confirmar: cf }, { write: true, requestId: rid })
+            .then(function () { location.hash = 'auditoria'; toast('Auditoría eliminada'); return null; });
         });
     });
     b('#a-fin', audFinalize);

@@ -677,6 +677,7 @@ r = call('inc.action', { folio: fin.hallazgos[1], accion: 'eliminar', texto: 'Pr
 check('se elimina el hallazgo pero la foto sigue en la auditoría', r.ok && call('aud.get', { programacion_id: audJ }, admZ).data.fotos.some(f => f.evidencia_id === fotoPlaga) &&
   Object.values(sim.drive).filter(f => f.trashed).length === 0, r);
 
+
 console.log('Encuesta: lectura de la hoja original');
 r = call('admin.enc.sync', {}, admZ);
 check('sin configurar, la lectura falla con mensaje claro y avisa al administrador', r.ok && r.data.estado === 'error' && /Falta el ID/.test(r.data.error) &&
@@ -828,6 +829,27 @@ check('solo importa las del mes (1,000 de 6,000) y no marca como faltantes las a
 check('6,000 filas se procesan rápido (' + ms + ' ms)', ms < 15000);
 r = call('admin.enc.config', { hoja_id: bigId, pestana: 'Respuestas', desde: 'mal' }, admZ, rid());
 check('valida la fecha de inicio', !r.ok);
+
+console.log('Auditoría mensual: eliminar una auditoría de prueba (solo admin)');
+r = call('aud.action', { programacion_id: audJ, accion: 'eliminar', texto: 'Prueba', confirmar: 'ELIMINAR' }, enfZ, rid());
+check('la enfermera no puede eliminar auditorías', !r.ok && !call('aud.get', { programacion_id: audJ }, enfZ).data.puede.eliminar, r);
+check('el admin ve el botón', call('aud.get', { programacion_id: audJ }, admZ).data.puede.eliminar);
+vm.runInContext(`updateQuiet_('TRX_Incidencias', '${fin.hallazgos[0]}', { estado: 'Registrada' })`, ctx);
+r = call('aud.action', { programacion_id: audJ, accion: 'eliminar', texto: 'Prueba', confirmar: 'ELIMINAR' }, admZ, rid());
+check('pide cancelar antes los hallazgos', !r.ok && r.error.message.includes(fin.hallazgos[0]), r);
+g = call('inc.get', { folio: fin.hallazgos[0] }, admZ).data;
+call('inc.action', { folio: fin.hallazgos[0], accion: 'cancelar', texto: 'Prueba', version: g.version }, admZ, rid());
+r = call('aud.action', { programacion_id: audJ, accion: 'eliminar', texto: 'Prueba', confirmar: 'si' }, admZ, rid());
+check('pide escribir ELIMINAR', !r.ok && /ELIMINAR/.test(r.error.message));
+r = call('aud.action', { programacion_id: audJ, accion: 'eliminar', texto: '', confirmar: 'ELIMINAR' }, admZ, rid());
+check('pide motivo', !r.ok);
+r = call('aud.action', { programacion_id: audJ, accion: 'eliminar', texto: 'Auditoría de prueba', confirmar: 'eliminar' }, admZ, rid());
+const left = (t, f, v) => vm.runInContext(`all_('${t}').filter(function (o) { return o.${f} === '${v}'; }).length`, ctx);
+check('borra la auditoría, sus respuestas, historial y hallazgos; fotos a la papelera', r.ok && !call('aud.get', { programacion_id: audJ }, admZ).ok &&
+  left('AUD_Respuestas', 'auditoria_id', audJ) === 0 && left('TRX_HistorialIncidencia', 'folio', audJ) === 0 && !call('inc.get', { folio: fin.hallazgos[0] }, admZ).ok &&
+  Object.values(sim.drive).some(f => f.trashed), r);
+check('ya no aparece en el calendario', !call('aud.list', { periodo: perA }, admZ).data.rows.some(a => a.programacion_id === audJ));
+check('queda en la bitácora', books[props.LOG_ID].getSheetByName('SYS_Bitacora').data.some(x => x[3] === 'auditoria.eliminar'));
 
 console.log('Bitácora');
 const logRows = books[props.LOG_ID].getSheetByName('SYS_Bitacora').data;
