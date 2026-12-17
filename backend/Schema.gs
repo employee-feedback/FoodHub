@@ -57,10 +57,10 @@ var LOG_SCHEMA = { SYS_Bitacora: ['bitacora_id', 'fecha', 'actor', 'accion', 'en
 var ROLES = {
   adm: { nombre: 'Administrador', permisos: ['*'] },
   enf: { nombre: 'Enfermería', permisos: [
-    'catalogo.ver', 'incidencia.crear', 'incidencia.ver', 'incidencia.afectacion', 'incidencia.nota', 'incidencia.cancelar',
+    'catalogo.ver', 'incidencia.crear', 'incidencia.editar', 'incidencia.ver', 'incidencia.afectacion', 'incidencia.nota', 'incidencia.cancelar',
     'enlace.revocar', 'auditoria.ver', 'auditoria.realizar', 'auditoria.programar', 'evidencia.subir', 'solucion.verificar', 'evaluacion.ver', 'reporte.ver'] },
   ser: { nombre: 'Servicios', permisos: [
-    'catalogo.ver', 'incidencia.crear', 'incidencia.ver', 'incidencia.afectacion', 'incidencia.nota', 'incidencia.cancelar',
+    'catalogo.ver', 'incidencia.crear', 'incidencia.editar', 'incidencia.ver', 'incidencia.afectacion', 'incidencia.nota', 'incidencia.cancelar',
     'incidencia.reclasificar', 'incidencia.cerrar',
     'auditoria.ver', 'auditoria.corregir', 'compromiso.revisar', 'prorroga.aprobar', 'solucion.validar',
     'enlace.revocar', 'evidencia.subir', 'solucion.verificar', 'evaluacion.ver', 'reporte.ver', 'config.responsables'] }

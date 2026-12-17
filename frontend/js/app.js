@@ -687,13 +687,14 @@
 
   // ---------------- Detalle del folio ----------------
   var ACC = { registro: 'Registró la incidencia', nota: 'Nota', afectacion: 'Actualizó la afectación', reclasificar: 'Reclasificó', cierre: 'Cerró la incidencia',
-    cancelacion: 'Canceló el registro', evidencia: 'Agregó evidencia', 'evidencia.retirada': 'Retiró evidencia',
+    cancelacion: 'Canceló el registro', edicion: 'Corrigió el registro', evidencia: 'Agregó evidencia', 'evidencia.retirada': 'Retiró evidencia',
     respuesta: 'Respondió', compromiso: 'Fecha compromiso', comentario: 'Comentario del concesionario', 'prorroga.solicitud': 'Pidió prórroga',
     'prorroga.aprobada': 'Aprobó la prórroga', 'prorroga.rechazada': 'Rechazó la prórroga', solucion: 'Reportó la solución',
     'solucion.aceptada': 'Validó la solución y cerró', 'solucion.rechazada': 'No aceptó la solución', aviso: 'Correo enviado', enlace: 'Pidió enlace nuevo para el concesionario' };
   var AVISO = { nuevo: 'Aviso de la incidencia al concesionario', recordatorio_respuesta: 'Recordatorio por falta de respuesta', recordatorio_compromiso: 'Recordatorio de la fecha compromiso',
-    respuesta_coordinador: 'Aviso de la respuesta al coordinador', prorroga_resultado: 'Resultado de la prórroga', validacion_resultado: 'Resultado de la validación', cerrada: 'Aviso de cierre', enlace_nuevo: 'Enlace nuevo' };
+    respuesta_coordinador: 'Aviso de la respuesta al coordinador', prorroga_resultado: 'Resultado de la prórroga', validacion_resultado: 'Resultado de la validación', cerrada: 'Aviso de cierre', enlace_nuevo: 'Enlace nuevo', anulada: 'Aviso de registro por error' };
   function actorName(a) { return a === 'concesionario' ? 'Concesionario' : a === 'sistema' ? 'Food Track' : a; }
+  var EDIT_CAMPO = { planta_id: 'Planta', servicio_id: 'Servicio', tipo_id: 'Tipo', detectada: 'Detección', descripcion: 'Descripción', comensales_afectados: 'Comensales afectados', folio: 'Folio' };
   var CAMPO = { faltantes: 'Faltantes', comensales_afectados: 'Comensales afectados', tipo_id: 'Tipo', estado: 'Estado', fecha_compromiso: 'Fecha compromiso' };
   /** Tarjeta del concesionario: aviso, respuesta, compromisos y solución. */
   function provCard(d) {
@@ -743,6 +744,7 @@
       return [esc(f.l), esc(v)];
     });
     var acts = [
+      ['editar', 'pencil', 'Editar registro'],
       ['validar', 'badge-check', 'Validar solución'], ['prorroga', 'calendar-days', 'Resolver prórroga'],
       ['afectacion', 'refresh-cw', 'Actualizar afectación'], ['nota', 'message-square', 'Agregar nota'], ['reclasificar', 'tags', 'Reclasificar'],
       ['cerrar', 'circle-check', 'Cerrar incidencia'], ['enlace', 'mail', 'Enviar enlace nuevo'], ['cancelar', 'ban', 'Cancelar registro'],
@@ -755,7 +757,7 @@
       (d.estado === 'Cancelada' ? '<div class="note warn">' + I('ban', 18) + '<div><b>Registro cancelado</b>' + esc(d.motivo_cancelacion) + '</div></div>' : '') +
       (d.auditoria ? '<div class="note">' + I('clipboard-check', 18) + '<div><b>Hallazgo de la auditoría mensual</b>Se generó al finalizar la auditoría de ' + esc(plantName(d.planta_id)) + '. <a href="#auditoria/' + esc(d.auditoria) + '">Ver la auditoría</a></div></div>' : '') +
       '<div class="detail"><div class="col">' +
-      '<div class="card"><div class="card-h"><div><h2>' + I('file-text', 18) + 'Reporte original</h2><p>' + I('lock', 13) + ' No se edita; los cambios quedan en la línea de tiempo.</p></div></div>' +
+      '<div class="card"><div class="card-h"><div><h2>' + I('file-text', 18) + 'Reporte original</h2><p>' + I('lock', 13) + ' Las correcciones quedan en la línea de tiempo.</p></div></div>' +
       dl([['Planta', esc(plantName(d.planta_id))], ['Servicio', esc(s.servicio ? s.servicio + ' · ' + s.inicio + '–' + s.fin : '—')], ['Turno', esc(d.turno || '—')],
         ['Detección', esc(fmtDate(d.detectada))], ['Día operativo', esc(fmtDay(d.dia_operativo))], ['Registro', esc(fmtDate(d.registrada)) + ' · ' + esc(d.reporta)],
         ['Categoría', esc(catOf(d.categoria_id).nombre)], ['Tipo', esc(t.nombre) + (d.tipo_original ? ' <span class="muted">(antes: ' + esc(tipoOf(d.tipo_original).nombre) + ')</span>' : '')],
@@ -784,6 +786,16 @@
         if (h.accion === 'nota') extra = '<p class="pre">' + esc(h.despues) + '</p>';
         else if (h.accion === 'reclasificar' && h.campo === 'tipo_id') extra = '<p>' + esc(tipoOf(h.antes).nombre) + ' → <b>' + esc(tipoOf(h.despues).nombre) + '</b></p>';
         else if (h.accion === 'reclasificar') return '';
+        else if (h.accion === 'edicion') {
+          var ev = function (v) {
+            if (h.campo === 'planta_id') return plantName(v);
+            if (h.campo === 'servicio_id') { var sv = srvOf(v); return sv.servicio ? sv.servicio + ' · ' + sv.inicio + '–' + sv.fin : v; }
+            if (h.campo === 'tipo_id') return tipoOf(v).nombre;
+            if (h.campo === 'detectada') return fmtDate(v);
+            return v;
+          };
+          extra = h.campo === 'datos' ? '<p>Datos del tipo corregidos</p>' : '<p>' + esc(EDIT_CAMPO[h.campo] || h.campo) + ': ' + esc(h.antes ? ev(h.antes) : '—') + ' → <b>' + esc(ev(h.despues)) + '</b></p>';
+        }
         else if (h.accion === 'aviso') extra = '<p>' + esc(AVISO[h.campo] || h.campo) + ' · ' + esc(h.despues) + '</p>';
         else if (h.accion === 'comentario' || h.accion === 'enlace') extra = '<p class="pre">' + esc(h.despues || h.antes) + '</p>';
         else if (/^prorroga|^compromiso/.test(h.accion)) extra = '<p>' + esc(h.antes ? fmtDay(h.antes) : '—') + ' → <b>' + esc(fmtDay(h.despues)) + '</b></p>';
@@ -901,6 +913,56 @@
           if (!dec) throw { code: 'VALIDATION', message: 'Indica si se acepta la solución.' };
           return send(rid, { decision: dec, texto: dec === 'rechazar' ? need(val('m-tx'), 'Explica por qué no se acepta.') : val('m-tx') }).then(function () { return dec === 'aceptar' ? 'Solución validada; folio cerrado' : 'Solución regresada al concesionario'; });
         });
+    }
+    if (acc === 'editar') {
+      var e = { pl: d.planta_id, det: String(d.detectada).slice(0, 16), srv: d.servicio_id, cat: tipoOf(d.tipo_id).categoria_id, tipo: d.tipo_id,
+        datos: JSON.parse(JSON.stringify(d.datos || {})), desc: d.descripcion, com: d.comensales_afectados, tx: '' };
+      var ebody = function () {
+        var srvs = S.cat.servicios.filter(function (x) { return x.planta_id === e.pl; });
+        var calcCom = (S.cat.comensalesObligatorios || {})[e.tipo] === 'calc';
+        return '<p class="muted">Corrige lo que se capturó mal. Solo se puede mientras el comedor no ha respondido. Cada cambio queda en el historial.' +
+          (e.pl !== d.planta_id ? '</p><div class="note warn">' + I('triangle-alert', 18) + '<div><b>Cambia la planta</b>El folio cambiará a la clave de ' + esc(plantName(e.pl)) + '. El supervisor de ' + esc(plantName(d.planta_id)) + ' recibe un aviso de que fue un error y su enlace deja de funcionar; el de ' + esc(plantName(e.pl)) + ' recibe el aviso de la incidencia.</div></div>' : '</p>') +
+          '<div class="form" style="grid-template-columns:1fr 1fr">' +
+          '<div class="field"><label for="e-pl">Planta (comedor)<span class="req">*</span></label><select id="e-pl">' + S.cat.plantas.map(function (x) { return '<option value="' + esc(x.planta_id) + '"' + (x.planta_id === e.pl ? ' selected' : '') + '>' + esc(x.nombre) + '</option>'; }).join('') + '</select></div>' +
+          '<div class="field"><label for="e-det">Fecha y hora de detección<span class="req">*</span></label><input id="e-det" type="datetime-local" value="' + esc(e.det) + '" max="' + nowLocal() + '"></div>' +
+          '<div class="field wide"><label for="e-srv">Servicio<span class="req">*</span></label><select id="e-srv"><option value="">Elige el servicio</option>' +
+          srvs.map(function (x) { return '<option value="' + esc(x.servicio_id) + '"' + (x.servicio_id === e.srv ? ' selected' : '') + '>' + esc(x.servicio + ' · ' + x.inicio + '–' + x.fin + ' · ' + x.turno_esquema + ' · ' + x.dias_operacion) + '</option>'; }).join('') + '</select></div>' +
+          '<div class="field"><label for="e-ca">Categoría</label><select id="e-ca">' + manualCats().map(function (k) { return '<option value="' + k.categoria_id + '"' + (k.categoria_id === e.cat ? ' selected' : '') + '>' + esc(k.nombre) + '</option>'; }).join('') + '</select></div>' +
+          '<div class="field"><label for="e-ti">Tipo<span class="req">*</span></label><select id="e-ti"><option value="">Elige</option>' + S.cat.tipos.filter(function (t) { return t.categoria_id === e.cat; }).map(function (t) { return '<option value="' + t.tipo_id + '"' + (t.tipo_id === e.tipo ? ' selected' : '') + '>' + esc(t.nombre) + '</option>'; }).join('') + '</select></div>' +
+          '<div class="field wide"><label for="e-de">Descripción de lo ocurrido<span class="req">*</span></label><textarea id="e-de" rows="3" maxlength="2000">' + esc(e.desc) + '</textarea></div></div>' +
+          (e.tipo ? '<div class="form" id="e-fields" style="grid-template-columns:1fr 1fr">' + (calcCom ? '' : '<div class="field"><label for="e-co">' + esc(comLabel(e.tipo)) + '</label><input id="e-co" type="number" min="0" step="1" value="' + esc(e.com) + '"></div>') +
+            fieldsHtml(e.tipo, e.datos, { pl: e.pl, srv: e.srv, det: e.det }) + '</div>' : '') +
+          '<div class="field"><label for="e-tx">Qué se corrigió y por qué<span class="req">*</span></label><textarea id="e-tx" rows="2" maxlength="2000" placeholder="Por ejemplo: se registró en la planta equivocada.">' + esc(e.tx) + '</textarea></div>';
+      };
+      var emount = function (bg) {
+        var b = bg.querySelector('#m-body');
+        var keep = function () { e.det = b.querySelector('#e-det').value; e.desc = b.querySelector('#e-de').value; e.tx = b.querySelector('#e-tx').value; var co = b.querySelector('#e-co'); if (co) e.com = co.value; };
+        var redraw = function () { keep(); b.innerHTML = ebody(); emount(bg); };
+        b.querySelector('#e-pl').onchange = function (ev) {
+          e.pl = ev.target.value; keep(); var sg = suggestService(e.pl, e.det); e.srv = sg ? sg.servicio_id : '';
+          delete e.datos.turno_conc_id; delete e.datos.puesto_id; redraw();
+        };
+        b.querySelector('#e-srv').onchange = function (ev) { e.srv = ev.target.value; redraw(); };
+        b.querySelector('#e-ca').onchange = function (ev) { e.cat = ev.target.value; e.tipo = ''; e.datos = {}; redraw(); };
+        b.querySelector('#e-ti').onchange = function (ev) { e.tipo = ev.target.value; e.datos = {}; redraw(); };
+        var fb = b.querySelector('#e-fields'); if (fb) bindFields(fb, e.datos, { pl: e.pl, srv: e.srv, tipo: e.tipo }, redraw);
+      };
+      return modal('Editar ' + esc(d.folio), '', 'Guardar cambios', false,
+        function (rid) {
+          var b = document.getElementById('m-body');
+          e.det = b.querySelector('#e-det').value; e.desc = b.querySelector('#e-de').value; var co = b.querySelector('#e-co');
+          if (!e.det) throw { code: 'VALIDATION', message: 'Indica cuándo se detectó.' };
+          if (!e.srv) throw { code: 'VALIDATION', message: 'Elige el servicio afectado.' };
+          if (!e.tipo) throw { code: 'VALIDATION', message: 'Elige el tipo.' };
+          if (String(e.desc || '').trim().length < 5) throw { code: 'VALIDATION', message: 'Describe brevemente lo que pasó.' };
+          var miss = missingFields(e.tipo, e.datos); if (Object.keys(miss).length) throw { code: 'VALIDATION', message: 'Completa los datos obligatorios del tipo.' };
+          return send(rid, { planta_id: e.pl, detectada: e.det, servicio_id: e.srv, tipo_id: e.tipo, descripcion: e.desc, datos: e.datos,
+            comensales_afectados: co && co.value !== '' ? Number(co.value) : undefined, texto: need(b.querySelector('#e-tx').value, 'Escribe qué se corrigió y por qué.') })
+            .then(function (res) {
+              if (res && res.folio && res.folio !== d.folio) { toast('Planta corregida: ahora es el folio ' + res.folio); location.hash = 'seguimiento/' + encodeURIComponent(res.folio); return null; }
+              return 'Registro corregido';
+            });
+        }, function (bg) { var b = bg.querySelector('#m-body'); b.innerHTML = ebody(); emount(bg); });
     }
     if (acc === 'cancelar') return modal('Cancelar registro', '<div class="note warn">' + I('triangle-alert', 18) + '<div><b>Solo para registros hechos por error</b>El folio desaparecerá de Seguimiento y de los indicadores. Por dentro queda constancia de quién lo canceló, cuándo y por qué.</div></div>' +
       textArea('m-tx', 'Motivo', 'Por ejemplo: se registró dos veces.', true), 'Cancelar registro', true,

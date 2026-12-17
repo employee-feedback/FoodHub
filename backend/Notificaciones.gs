@@ -24,7 +24,9 @@ var PLANTILLAS = {
   prorroga_resultado:    { to: 'prov', abierto: true },
   validacion_resultado:  { to: 'prov' },
   cerrada:               { to: 'prov' },
-  enlace_nuevo:          { to: 'prov', abierto: true }
+  enlace_nuevo:          { to: 'prov', abierto: true },
+  // Folio registrado en la planta equivocada: aviso sin enlace al supervisor que lo recibió por error.
+  anulada:               { to: 'prov', cc: 'coord', cancelada: true, sinEnlace: true }
 };
 
 function enqueue_(plantilla, folio, datos) {
@@ -97,6 +99,12 @@ function mailFor_(plantilla, inc, datos, link) {
     case 'cerrada':
       subject = 'Folio cerrado: ' + inc.folio;
       lines = ['El folio ' + inc.folio + ' (' + tipo + ', comedor ' + planta + ') quedó cerrado.'];
+      break;
+    case 'anulada':
+      subject = 'Folio ' + inc.folio + ' registrado por error · ' + planta;
+      lines = ['El folio ' + inc.folio + ' se registró por error en el comedor de ' + planta + '.',
+        'Se corrigió la planta' + (datos.folio_nuevo ? ' y ahora es el folio ' + datos.folio_nuevo : '') + '. Este comedor no necesita atenderlo y el enlace anterior ya no funciona.',
+        'Disculpa la molestia.'];
       break;
     case 'enlace_nuevo':
       subject = 'Nuevo enlace del folio ' + inc.folio;
@@ -175,7 +183,7 @@ function sendQueue_() {
       continue;
     }
     var inc = findBy_('TRX_Incidencias', 'folio', n.entidad_id);
-    if (!tpl || !inc || inc.estado === INC.CAN || (tpl.abierto && !isOpen_(inc))) {
+    if (!tpl || !inc || (inc.estado === INC.CAN && !tpl.cancelada) || (tpl.abierto && !isOpen_(inc))) {
       updateQuiet_('SYS_Notificaciones', n.notificacion_id, { estado: NOTIF.OMI, error: 'El folio ya no requiere este aviso.' });
       continue;
     }
@@ -188,14 +196,14 @@ function sendQueue_() {
     }
     var need = rc.to.length + rc.cc.length;
     if (MailApp.getRemainingDailyQuota() < need) { out.sin_cuota = true; out.pendientes += rows.length - i; break; }
-    var token = withLock_(function () { return issueToken_(inc.folio); });
-    var m = mailFor_(n.plantilla, inc, parseJson_(n.datos), provLink_(token));
+    var token = tpl.sinEnlace ? '' : withLock_(function () { return issueToken_(inc.folio); });
+    var m = mailFor_(n.plantilla, inc, parseJson_(n.datos), token ? provLink_(token) : '');
     try {
       var msg = { to: rc.to.join(','), subject: m.subject, body: m.text, htmlBody: m.html, name: 'FoodHub' };
       if (rc.cc.length) msg.cc = rc.cc.join(',');
       MailApp.sendEmail(msg);
     } catch (e) {
-      withLock_(function () { updateQuiet_('TRX_TokensAcceso', findBy_('TRX_TokensAcceso', 'token_hash', hashToken_('prov|' + token)).token_id, { revocado: 'SI' }); });
+      if (token) withLock_(function () { updateQuiet_('TRX_TokensAcceso', findBy_('TRX_TokensAcceso', 'token_hash', hashToken_('prov|' + token)).token_id, { revocado: 'SI' }); });
       var k = Number(n.intentos || 0) + 1;
       updateQuiet_('SYS_Notificaciones', n.notificacion_id, { intentos: k, error: String(e && e.message || e).slice(0, 300), estado: k >= NOTIF_MAX_INTENTOS ? NOTIF.ERR : NOTIF.PEN });
       out.errores++;

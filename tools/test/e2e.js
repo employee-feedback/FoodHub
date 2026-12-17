@@ -198,6 +198,15 @@ const check = (n, c) => { if (c) { pass++; console.log('  ok   ' + n); } else { 
   await dk.waitForSelector('.thumbs img');
   check('el detalle muestra la foto a través de Food Track', true);
   check('Enfermería ve Cerrar y Cancelar, no Reclasificar', !!(await dk.$('[data-act="cerrar"]')) && !(await dk.$('[data-act="reclasificar"]')) && !!(await dk.$('[data-act="cancelar"]')));
+  await dk.click('[data-act="editar"]');
+  await dk.waitForSelector('#e-pl');
+  check('Editar registro abre con los datos actuales', (await dk.inputValue('#e-de')).length > 4 && !!(await dk.inputValue('#e-srv')) && !!(await dk.$('#e-fields')));
+  await dk.screenshot({ path: '/tmp/claude-0/e2e_editar.png' });
+  await dk.fill('#e-de', 'Faltó una auxiliar en la línea caliente (corregido)');
+  await dk.fill('#e-tx', 'Faltaba precisar el puesto');
+  await dk.click('#m-ok');
+  await dk.waitForFunction(() => !document.querySelector('.modal-bg') && /corregido/.test(document.body.textContent));
+  check('guarda la corrección en el mismo folio', decodeURIComponent(await dk.evaluate(() => location.hash)).endsWith(folio));
   await dk.click('[data-act="afectacion"]');
   await dk.waitForSelector('#m-pr');
   await dk.fill('#m-pr', '1');
@@ -217,7 +226,7 @@ const check = (n, c) => { if (c) { pass++; console.log('  ok   ' + n); } else { 
   await pv.goto(base + 'proveedor.html#t=' + token);
   await pv.waitForSelector('[data-act="responder"]');
   check('el enlace se quita de la barra de direcciones', !pv.url().includes(token));
-  check('ve el reporte y la foto visible', (await pv.textContent('#root')).includes('Faltaron auxiliares'));
+  check('ve el reporte y la foto visible', (await pv.textContent('#root')).includes('Faltó una auxiliar'));
   await pv.waitForSelector('.thumbs img');
   await pv.click('[data-act="responder"]');
   await pv.click('#f-ok');

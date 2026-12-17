@@ -851,6 +851,40 @@ check('borra la auditoría, sus respuestas, historial y hallazgos; fotos a la pa
 check('ya no aparece en el calendario', !call('aud.list', { periodo: perA }, admZ).data.rows.some(a => a.programacion_id === audJ));
 check('queda en la bitácora', books[props.LOG_ID].getSheetByName('SYS_Bitacora').data.some(x => x[3] === 'auditoria.eliminar'));
 
+console.log('Editar registro: corregir datos y planta');
+{
+  const enfX = login('enf2@ejemplo.com', true).data.session;
+  const enfC = login('enf.can@ejemplo.com', true).data.session;
+  const bx = { planta_id: 'PLT-JUV', servicio_id: 'SRV-JUV-05', detectada: nowL(), tipo_id: 'TIP-16', descripcion: 'Registro con error' };
+  const fx = call('inc.create', bx, enfX, rid()).data.folio;
+  runQueue();
+  let gx = call('inc.get', { folio: fx }, enfX).data;
+  check('Enfermería puede editar mientras está Registrada', gx.puede.editar && gx.notificada);
+  r = call('inc.action', Object.assign({}, bx, { folio: fx, accion: 'editar', version: gx.version, texto: '' }), enfX, rid());
+  check('editar pide motivo', !r.ok);
+  r = call('inc.action', Object.assign({}, bx, { folio: fx, accion: 'editar', version: gx.version, texto: 'x' }), enfX, rid());
+  check('sin cambios no guarda', !r.ok && /No hay cambios/.test(r.error.message));
+  r = call('inc.action', Object.assign({}, bx, { folio: fx, accion: 'editar', version: gx.version, descripcion: 'Registro corregido', texto: 'Faltaba detalle' }), enfX, rid());
+  gx = call('inc.get', { folio: fx }, enfX).data;
+  check('corrige la descripción en el mismo folio y queda en el historial', r.ok && r.data.folio === fx && gx.descripcion === 'Registro corregido' && gx.historial.some(h => h.accion === 'edicion' && h.campo === 'descripcion'), r);
+  r = call('inc.action', Object.assign({}, bx, { folio: fx, accion: 'editar', version: gx.version, planta_id: 'PLT-CAN', servicio_id: 'SRV-CAN-02', texto: 'Planta' }), enfX, rid());
+  check('no mueve a una planta que no tiene asignada', !r.ok && r.error.code === 'FORBIDDEN');
+  const m1 = mails.length;
+  r = call('inc.action', Object.assign({}, bx, { folio: fx, accion: 'editar', version: gx.version, planta_id: 'PLT-BAR', servicio_id: 'SRV-BAR-03', descripcion: 'Registro corregido', texto: 'Se registró en la planta equivocada' }), enfX, rid());
+  const fy = r.data && r.data.folio;
+  check('al cambiar la planta el folio toma la clave nueva', r.ok && /^INC-BAR-/.test(fy) && r.data.folio_anterior === fx, r);
+  const gy = call('inc.get', { folio: fy }, enfX).data;
+  check('el folio nuevo conserva la línea de tiempo y anota el anterior', gy.planta_id === 'PLT-BAR' && gy.estado === 'Registrada' && gy.historial.some(h => h.accion === 'registro') && gy.historial.some(h => h.campo === 'folio' && h.antes === fx));
+  check('el folio anterior queda cancelado con la referencia', call('inc.get', { folio: fx }, admZ).data.estado === 'Cancelada');
+  runQueue();
+  const ms = mails.slice(m1);
+  const an = ms.find(m => m.subject.includes(fx));
+  const nv = ms.find(m => m.subject.includes(fy));
+  check('el supervisor anterior recibe aviso de error, sin enlace, con copia al coordinador', an && an.to === 'comedor.juv@prov.com' && an.cc === 'coord@prov.com' && !/https?:/.test(an.body) && an.body.includes(fy), ms.map(m => [m.to, m.subject]));
+  check('el supervisor correcto recibe el aviso de la incidencia', nv && nv.to === 'comedor.bar@prov.com' && !!tokenOf(nv), ms.map(m => [m.to, m.subject]));
+  check('Cantera no puede editar folios de otra planta', !call('inc.get', { folio: fy }, enfC).ok);
+}
+
 console.log('Bitácora');
 const logRows = books[props.LOG_ID].getSheetByName('SYS_Bitacora').data;
 check('registra inicios de sesión y cambios de usuarios', logRows.some(x => x[3] === 'login') && logRows.some(x => x[3] === 'usuario.crear') && logRows.some(x => x[3] === 'login.codigo.rechazado') && logRows.some(x => x[3] === 'login.codigo.incorrecto'));

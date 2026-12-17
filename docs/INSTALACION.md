@@ -174,6 +174,13 @@ En el detalle de una auditoría, el administrador ve **Eliminar auditoría** (p.
 1. **Reemplaza** `Auditoria.gs` y `Config.gs`.
 2. **Nueva versión** (no hace falta setup). La URL `/exec` debe decir `"version":"0.9.5"`.
 
+### Actualización 0.9.6: editar el registro de una incidencia
+
+Mientras el folio está **Registrada** (el comedor no ha respondido), Enfermería, Servicios y el administrador pueden **Editar registro**: planta, servicio, fecha y hora, tipo, descripción y datos del tipo, con motivo. Si cambia la planta, el folio toma la clave de la planta correcta, el anterior queda cancelado con la referencia, el supervisor anterior recibe un aviso de que fue un error (sin enlace) y el de la planta correcta recibe el aviso normal.
+
+1. **Reemplaza** `Incidencias.gs`, `Notificaciones.gs`, `Schema.gs` y `Config.gs`.
+2. **Nueva versión** (no hace falta setup). La URL `/exec` debe decir `"version":"0.9.6"`.
+
 ## Reglas de seguridad
 
 - No compartas la hoja **FoodHub – Base de datos** ni la carpeta **FoodHub – Evidencias** con nadie. Quien pueda editarla se salta las validaciones y la bitácora.

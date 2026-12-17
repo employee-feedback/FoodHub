@@ -376,6 +376,8 @@ function incAllowed_(user, r) {
     reclasificar: open && !audIsFinding_(r) && hasPerm_(user, 'incidencia.reclasificar'),
     cerrar: open && hasPerm_(user, 'incidencia.cerrar'),
     cancelar: open && hasPerm_(user, 'incidencia.cancelar'),
+    // Corregir el registro (planta, servicio, hora, tipo, descripción, datos) mientras el comedor no ha respondido.
+    editar: r.estado === INC.REG && !audIsFinding_(r) && hasPerm_(user, 'incidencia.editar'),
     // Solo el administrador (permiso '*') y solo sobre folios ya cancelados, p. ej. los de prueba.
     eliminar: r.estado === INC.CAN && hasPerm_(user, 'incidencia.eliminar')
   };
@@ -415,6 +417,89 @@ function deleteIncident_(r, p, actor, texto) {
   deleteWhere_('TRX_Incidencias', 'folio', r.folio);
   logEvent_(actor, 'incidencia.eliminar', 'incidencia', r.folio, copia, { motivo: texto, borrados: borrados });
   return { folio: r.folio, eliminado: true };
+}
+
+/**
+ * Corrección del registro mientras está "Registrada" (el comedor aún no responde). Se validan los datos como
+ * en el alta. Cada cambio queda en el historial con el motivo.
+ * Si cambia la planta, el folio cambia a la clave de la nueva planta (INC-<PLANTA>-<AÑO>-n): el folio anterior
+ * queda cancelado con la referencia, su enlace deja de funcionar, su línea de tiempo y fotos pasan al folio nuevo,
+ * el supervisor anterior recibe un aviso de que fue un error (si ya se le había avisado) y el de la planta
+ * correcta recibe el aviso normal de incidencia nueva.
+ */
+function editIncident_(user, r, p, texto) {
+  if (!texto) throw new AppError('VALIDATION', 'Escribe qué se corrigió y por qué.');
+  var actor = user.correo;
+  var plantaId = String(p.planta_id || r.planta_id);
+  var planta = catRow_('CAT_Plantas', 'planta_id', plantaId);
+  if (!planta || !canSeePlant_(user, plantaId)) throw new AppError('FORBIDDEN', 'No tienes acceso a esa planta.', 403);
+  var srv = catRow_('CAT_Servicios', 'servicio_id', String(p.servicio_id || ''));
+  if (!srv || srv.planta_id !== plantaId) throw new AppError('VALIDATION', 'Elige un servicio de esa planta.');
+  var tipo = catRow_('CAT_TiposIncidencia', 'tipo_id', String(p.tipo_id || r.tipo_id));
+  if (!tipo || tipo.tipo_id === HALLAZGO.tipo_id) throw new AppError('VALIDATION', 'Elige el tipo de incumplimiento.');
+  var det = localToDate_(p.detectada);
+  if (det.getTime() > Date.now() + 5 * 60000) throw new AppError('VALIDATION', 'La fecha de detección no puede ser futura.');
+  var detIso = isoDate_(det);
+  var ymd = diaOperativo_(detIso, srv);
+  var descripcion = cleanText_(p.descripcion, INC_TEXT_MAX);
+  if (descripcion.length < 5) throw new AppError('VALIDATION', 'Describe brevemente lo que pasó.');
+  var datos = validateDatos_(tipo.tipo_id, p.datos, { planta_id: plantaId, servicio: srv, ymd: ymd });
+  var comensales = comensales_(tipo.tipo_id, p.comensales_afectados, datos);
+
+  var nuevo = {
+    planta_id: plantaId, servicio_id: srv.servicio_id, tipo_id: tipo.tipo_id, categoria_id: tipo.categoria_id,
+    critica: tipo.critico === 'Sí' ? 'SI' : 'NO', detectada: detIso, dia_operativo: ymd, turno: srv.turno_esquema,
+    descripcion: descripcion, datos: JSON.stringify(datos), comensales_afectados: comensales
+  };
+  if (tipo.tipo_id !== r.tipo_id) nuevo.tipo_original = r.tipo_original || r.tipo_id;
+  var changes = [];
+  ['planta_id', 'servicio_id', 'tipo_id', 'detectada', 'descripcion', 'comensales_afectados'].forEach(function (k) {
+    if (String(nuevo[k]) !== String(r[k])) changes.push([k, r[k], nuevo[k]]);
+  });
+  if (JSON.stringify(datos) !== JSON.stringify(parseJson_(r.datos))) changes.push(['datos', parseJson_(r.datos), datos]);
+  if (!changes.length) throw new AppError('VALIDATION', 'No hay cambios.');
+  var now = nowIso_();
+
+  if (plantaId === r.planta_id) {
+    var res = update_('TRX_Incidencias', r.folio, nuevo, actor, p.version);
+    changes.forEach(function (c) { history_(r.folio, actor, 'edicion', c[0], c[1], c[2]); });
+    history_(r.folio, actor, 'nota', '', '', texto);
+    // Solo si cambió lo que define la afectación de personal se rehace su evento.
+    var afecta = changes.some(function (c) { return c[0] === 'tipo_id' || c[0] === 'datos' || c[0] === 'detectada' || c[0] === 'servicio_id'; });
+    if (afecta && r.tipo_id === 'TIP-07') closeEvents_(r.folio, now, actor);
+    if (afecta && tipo.tipo_id === 'TIP-07') openEvent_(r.folio, detIso, datos, comensales, actor);
+    logEvent_(actor, 'incidencia.editar', 'incidencia', r.folio, res.before, { cambios: changes.map(function (c) { return c[0]; }) });
+    return { folio: r.folio, version: Number(res.after.version), estado: res.after.estado };
+  }
+
+  // Cambio de planta: folio nuevo con la clave correcta.
+  if (p.version !== undefined && p.version !== null && Number(p.version) !== Number(r.version)) {
+    throw new AppError('CONFLICT', 'Otra persona modificó este folio. Recarga para ver la versión actual.', 409);
+  }
+  var n = nextCounter_('INC-' + planta.clave + '-' + now.slice(0, 4));
+  var folio = 'INC-' + planta.clave + '-' + now.slice(0, 4) + '-' + ('000' + n).slice(-4);
+  var row = {};
+  Object.keys(r).forEach(function (k) { if (k !== '_row' && k !== 'version' && k.indexOf('creado') !== 0 && k.indexOf('actualizado') !== 0) row[k] = r[k]; });
+  Object.keys(nuevo).forEach(function (k) { row[k] = nuevo[k]; });
+  row.folio = folio; row.notificada = ''; row.recordatorio_respuesta = '';
+  insert_('TRX_Incidencias', row, actor);
+  // La línea de tiempo y las fotos pasan al folio nuevo.
+  all_('TRX_HistorialIncidencia').forEach(function (h) { if (h.folio === r.folio) updateQuiet_('TRX_HistorialIncidencia', h.historial_id, { folio: folio }); });
+  all_('TRX_Evidencias').forEach(function (e) { if (e.entidad === 'incidencia' && e.entidad_id === r.folio) updateQuiet_('TRX_Evidencias', e.evidencia_id, { entidad_id: folio }); });
+  closeEvents_(r.folio, now, actor);
+  if (tipo.tipo_id === 'TIP-07') openEvent_(folio, detIso, datos, comensales, actor);
+  revokeTokens_(r.folio);
+  changes.forEach(function (c) { history_(folio, actor, 'edicion', c[0], c[1], c[2]); });
+  history_(folio, actor, 'edicion', 'folio', r.folio, folio);
+  history_(folio, actor, 'nota', '', '', texto);
+  update_('TRX_Incidencias', r.folio, { estado: INC.CAN, cancelada: now, cancelada_por: actor,
+    motivo_cancelacion: 'Planta corregida: ahora es el folio ' + folio + '. ' + texto }, actor);
+  history_(r.folio, actor, 'cancelacion', 'estado', r.estado, INC.CAN);
+  history_(r.folio, actor, 'nota', '', '', 'Planta corregida: ahora es el folio ' + folio + '.');
+  if (r.notificada) enqueue_('anulada', r.folio, { folio_nuevo: folio });
+  enqueue_('nuevo', folio);
+  logEvent_(actor, 'incidencia.editar', 'incidencia', folio, { folio: r.folio, planta_id: r.planta_id }, { folio: folio, planta_id: plantaId, cambios: changes.map(function (c) { return c[0]; }) });
+  return { folio: folio, folio_anterior: r.folio, version: 1, estado: INC.REG };
 }
 
 /** Cifras de Inicio: solo conteos reales de incidencias no canceladas. */
@@ -580,6 +665,7 @@ function apiIncAction_(user, p) {
   }
 
   if (accion === 'eliminar') return deleteIncident_(r, p, actor, texto);
+  if (accion === 'editar') return editIncident_(user, r, p, texto);
 
   if (accion === 'cerrar' || accion === 'cancelar') {
     if (!texto) throw new AppError('VALIDATION', accion === 'cerrar' ? 'Escribe la nota de cierre.' : 'Escribe el motivo de la cancelación.');
