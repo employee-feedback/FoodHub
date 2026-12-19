@@ -174,10 +174,10 @@ function encAlertAdmin_(msg) {
   var hoy = nowIso_().slice(0, 10);
   if (prop_('ENC_ALERTA') === hoy) return;
   var admins = cachedAll_('SYS_Usuarios', APP.CACHE_USERS_SEC).filter(function (u) { return u.rol === 'adm' && u.activo === 'SI'; }).map(function (u) { return u.correo; });
-  if (!admins.length || MailApp.getRemainingDailyQuota() < admins.length) return;
+  if (!admins.length || !mailCanSend_(admins.length)) return;
   try {
-    MailApp.sendEmail({ to: admins.join(','), name: 'FoodHub', subject: 'FoodHub · No se pudo leer la encuesta',
-      body: 'La lectura automática de la encuesta falló:\n\n' + msg + '\n\nLos datos ya importados se conservan. Revisa Configuración → Encuesta.' });
+    sendMail_({ to: admins, subject: 'FoodTrack · No se pudo leer la encuesta', modulo: 'encuesta', plantilla: 'alerta', clave: 'enc-alerta|' + hoy,
+      text: 'La lectura automática de la encuesta falló:\n\n' + msg + '\n\nLos datos ya importados se conservan. Revisa Configuración → Encuesta.' });
     setProp_('ENC_ALERTA', hoy);
   } catch (e) { console.error(e); }
 }

@@ -425,6 +425,16 @@ const check = (n, c) => { if (c) { pass++; console.log('  ok   ' + n); } else { 
   await ad.waitForFunction(() => /Correcta/.test(document.querySelector('#cfg').textContent));
   check('configura la encuesta y la lee desde Configuración', /Correcta/.test(await ad.textContent('#cfg')));
   await ad.screenshot({ path: '/tmp/claude-0/e2e_encuesta.png', fullPage: true });
+  sim.props.RESEND_API_KEY = 're_e2e';
+  await ad.click('[data-tab="correos"]');
+  await ad.waitForSelector('#mt-form');
+  check('Correos muestra que se envía por Resend', /Resend · FoodTrack/.test(await ad.textContent('#cfg')));
+  await ad.fill('#mt-to', 'prueba@ejemplo.com');
+  await ad.click('#mt-go');
+  await ad.waitForFunction(() => /Correo de prueba/.test(document.querySelector('#cfg').textContent));
+  check('envía la prueba y aparece en el registro de correos', sim.resend.sent.some(x => x.to[0] === 'prueba@ejemplo.com'));
+  await ad.screenshot({ path: '/tmp/claude-0/e2e_correos.png', fullPage: true });
+  delete sim.props.RESEND_API_KEY;
   await ad.goto(base + '#evaluacion');
   await ad.waitForSelector('.eva-big');
   check('Evaluación: vista de todas las plantas con tarjetas por planta', (await ad.$$('.acard')).length === 4 && /Todas las plantas/.test(await ad.textContent('#e-body')));

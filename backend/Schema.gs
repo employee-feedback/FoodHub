@@ -51,7 +51,8 @@ var SCHEMA = {
 var NO_STD = { SYS_Sesiones: 1, SYS_Idempotencia: 1, SYS_Contadores: 1, TRX_HistorialIncidencia: 1, SYS_SyncEncuesta: 1 };
 
 /** La bitácora vive en un libro aparte para no crecer el principal. */
-var LOG_SCHEMA = { SYS_Bitacora: ['bitacora_id', 'fecha', 'actor', 'accion', 'entidad', 'entidad_id', 'antes', 'despues'] };
+var LOG_SCHEMA = { SYS_Bitacora: ['bitacora_id', 'fecha', 'actor', 'accion', 'entidad', 'entidad_id', 'antes', 'despues'],
+  SYS_Correos: ['correo_id', 'fecha', 'modulo', 'entidad_id', 'plantilla', 'destinatarios', 'asunto', 'proveedor', 'proveedor_id', 'estado', 'error'] };
 
 /** Roles fijos y sus permisos. Las plantas de cada usuario se configuran en SYS_Usuarios. */
 var ROLES = {

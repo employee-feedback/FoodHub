@@ -34,6 +34,8 @@ var ROUTES = {
   'admin.params.list': ['usuarios.administrar', apiParamsList_, false],
   'admin.params.save': ['usuarios.administrar', apiParamsSave_, true],
   'admin.notif.list':  ['usuarios.administrar', apiNotifList_, false],
+  'admin.mail.status': ['usuarios.administrar', apiMailStatus_, false],
+  'admin.mail.test':   ['usuarios.administrar', apiMailTest_, true],
   'aud.list':          ['auditoria.ver', apiAudList_, false],
   'aud.get':           ['auditoria.ver', apiAudGet_, false],
   'aud.schedule':      ['auditoria.programar', apiAudSchedule_, true],

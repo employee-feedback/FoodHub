@@ -10,11 +10,14 @@
  *   ALLOWED_ORIGIN     Opcional. URL de GitHub Pages; solo informativo en /health.
  *   FRONTEND_URL       Opcional. Dirección de la página de FoodHub para los enlaces de los correos
  *                      (si falta, se usa APP.FRONTEND_URL).
+ *   RESEND_API_KEY     Clave de Resend para enviar desde notificaciones@foodtrack.com.mx. Solo aquí;
+ *                      nunca en la hoja, el frontend ni el repositorio. Si falta, se envía por Gmail.
+ *   MAIL_FROM          Opcional. Otro remitente del dominio verificado en Resend.
  */
 
 var APP = {
   NAME: 'FoodHub',
-  VERSION: '0.9.6',
+  VERSION: '0.9.7',
   FRONTEND_URL: 'https://employee-feedback.github.io/FoodHub/',
   RESUMEN_HORA: 8,                    // resumen diario a Enfermería y Servicios (lunes a viernes)
   COLA_MINUTOS: 15,                   // cada cuánto se revisa la cola de correos

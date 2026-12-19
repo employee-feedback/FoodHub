@@ -53,21 +53,20 @@ function requestCode_(email) {
     logEvent_(e, 'login.codigo.rechazado', 'usuario', e, null, null);
     return { mensaje: CODE_SENT_MSG };
   }
-  if (MailApp.getRemainingDailyQuota() < 1) {
-    throw new AppError('CUOTA', 'Hoy ya no se pueden enviar más correos desde FoodHub. Intenta mañana o avisa al administrador.', 503);
+  if (!mailCanSend_(1)) {
+    throw new AppError('CUOTA', 'Hoy ya no se pueden enviar más correos desde FoodTrack. Intenta mañana o avisa al administrador.', 503);
   }
   var code = randomCode_();
   cachePutJson_('otp:' + hashToken_(e), { h: hashToken_(e + '|' + code), i: 0, fin: Date.now() + APP.CODE_MINUTES * 60000 },
     APP.CODE_MINUTES * 60);
-  MailApp.sendEmail({
-    to: e,
-    subject: 'FoodHub: tu código de acceso es ' + code,
-    name: 'FoodHub',
-    body: 'Hola ' + user.nombre + ', usa este código para entrar a FoodHub: ' + code +
+  sendMail_({
+    to: e, modulo: 'acceso', plantilla: 'codigo', entidad_id: user.usuario_id,
+    subject: 'FoodTrack: tu código de acceso es ' + code,
+    text: 'Hola ' + user.nombre + ', usa este código para entrar a FoodTrack: ' + code +
       '\n\nVence en ' + APP.CODE_MINUTES + ' minutos. Si tú no lo pediste, ignora este correo.',
-    htmlBody: '<p>Hola ' + escHtml_(user.nombre) + ', usa este código para entrar a FoodHub:</p>' +
-      '<p style="font-size:28px;font-weight:bold;letter-spacing:6px">' + code + '</p>' +
-      '<p>Vence en ' + APP.CODE_MINUTES + ' minutos. Si tú no lo pediste, ignora este correo.</p>'
+    html: '<p style="margin:0 0 10px">Hola ' + escHtml_(user.nombre) + ', usa este código para entrar a FoodTrack:</p>' +
+      '<p style="font-size:30px;font-weight:bold;letter-spacing:8px;color:#102A43;margin:14px 0">' + code + '</p>' +
+      '<p style="margin:0;color:#52667D">Vence en ' + APP.CODE_MINUTES + ' minutos. Si tú no lo pediste, ignora este correo.</p>'
   });
   logEvent_(user.correo, 'login.codigo', 'usuario', user.usuario_id, null, null);
   return { mensaje: CODE_SENT_MSG };

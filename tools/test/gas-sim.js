@@ -60,6 +60,7 @@ const mails = [];   // correos enviados
 const mailQuota = { n: 100 };
 const triggers = [];
 const mailFail = { on: false };
+const resend = { sent: [], status: 200, keys: {} };   // llamadas simuladas a la API de Resend
 const ctx = {
   Date: FakeDate, JSON, Math, console: { log() {}, error() {} }, String, Number, Object, Array, RegExp, Error,
   SpreadsheetApp: { create: makeBook, openById: id => books[id] },
@@ -93,13 +94,26 @@ const ctx = {
     getRemainingDailyQuota: () => mailQuota.n,
     sendEmail: o => { if (mailFail.on) throw new Error('Servicio de correo no disponible'); mailQuota.n -= o.to.split(',').length + (o.cc ? o.cc.split(',').length : 0); mails.push(o); }
   },
+  UrlFetchApp: {
+    fetch: (url, o) => {
+      const body = JSON.parse(o.payload), key = o.headers['Idempotency-Key'];
+      const reply = (code, obj) => ({ getResponseCode: () => code, getContentText: () => JSON.stringify(obj) });
+      if (url !== 'https://api.resend.com/emails') return reply(404, { message: 'not found' });
+      if (resend.status !== 200) return reply(resend.status, { name: 'application_error', message: 'Falla simulada' });
+      if (key && resend.keys[key]) return reply(200, { id: resend.keys[key] });   // misma clave: no se duplica
+      const id = 'rs_' + resend.sent.length;
+      if (key) resend.keys[key] = id;
+      resend.sent.push({ ...body, headers: o.headers, id });
+      return reply(200, { id });
+    }
+  },
   ScriptApp: { getProjectTriggers: () => triggers.map(h => ({ getHandlerFunction: () => h })),
     newTrigger: h => { const b = { timeBased: () => b, everyMinutes: () => b, everyHours: () => b, atHour: () => b, everyDays: () => b, inTimezone: () => b, create: () => { triggers.push(h); } }; return b; } },
   ContentService: { MimeType: { JSON: 'json' }, createTextOutput: s => ({ content: s, setMimeType() { return this; } }) }
 };
 vm.createContext(ctx);
 const dir = path.join(__dirname, '..', '..', 'backend');
-for (const f of ['Config.gs', 'Schema.gs', 'Db.gs', 'Auth.gs', 'Bitacora.gs', 'Incidencias.gs', 'Evidencias.gs', 'Proveedor.gs', 'Notificaciones.gs', 'Auditoria.gs', 'Encuesta.gs', 'Evaluacion.gs', 'Reportes.gs', 'Api.gs', 'Setup.gs', 'Seed.gs']) {
+for (const f of ['Config.gs', 'Schema.gs', 'Db.gs', 'Auth.gs', 'Bitacora.gs', 'Incidencias.gs', 'Evidencias.gs', 'Proveedor.gs', 'Notificaciones.gs', 'Correo.gs', 'Auditoria.gs', 'Encuesta.gs', 'Evaluacion.gs', 'Reportes.gs', 'Api.gs', 'Setup.gs', 'Seed.gs']) {
   vm.runInContext(fs.readFileSync(path.join(dir, f), 'utf8'), ctx, { filename: f });
 }
 
@@ -113,4 +127,4 @@ function post(body) {
   vm.runInContext('DB_CACHE_ = {main: DB_CACHE_.main, log: DB_CACHE_.log}', ctx);
   return ctx.doPost({ postData: { contents: typeof body === 'string' ? body : JSON.stringify(body) } }).content;
 }
-module.exports = { triggers, mailFail, ctx, vm, books, props, drive, folders, cache, mails, mailQuota, codeFor, post, advance: ms => { clockOffset += ms; } };
+module.exports = { resend, triggers, mailFail, ctx, vm, books, props, drive, folders, cache, mails, mailQuota, codeFor, post, advance: ms => { clockOffset += ms; } };

@@ -889,5 +889,57 @@ console.log('Bitácora');
 const logRows = books[props.LOG_ID].getSheetByName('SYS_Bitacora').data;
 check('registra inicios de sesión y cambios de usuarios', logRows.some(x => x[3] === 'login') && logRows.some(x => x[3] === 'usuario.crear') && logRows.some(x => x[3] === 'login.codigo.rechazado') && logRows.some(x => x[3] === 'login.codigo.incorrecto'));
 
+console.log('Correo: Resend con respaldo de Gmail');
+{
+  const admM = admZ;
+  const rs = sim.resend;
+  let st = call('admin.mail.status', {}, admM).data;
+  check('sin RESEND_API_KEY usa Gmail y lo indica', st.resend === false && /notificaciones@foodtrack\.com\.mx/.test(st.remitente));
+  let mg = mails.length;
+  r = call('admin.mail.test', { correo: 'prueba@ejemplo.com' }, admM, rid());
+  check('la prueba sale por Gmail con el diseño de FoodTrack', r.ok && r.data.proveedor === 'Gmail' && mails.length === mg + 1 && /img\/logo\.png/.test(mails[mails.length - 1].htmlBody) && mails[mails.length - 1].name === 'FoodTrack', r);
+  check('Enfermería no puede enviar pruebas', !call('admin.mail.test', { correo: 'x@ejemplo.com' }, enfZ, rid()).ok);
+  check('la prueba valida el correo', !call('admin.mail.test', { correo: 'no-es-correo' }, admM, rid()).ok);
+  r = call('admin.params.save', { clave: 'correo_responder_a', valor: 'mal' }, admM, rid());
+  check('responder a: valida el correo', !r.ok);
+  r = call('admin.params.save', { clave: 'correo_responder_a', valor: 'Servicios@Cliente.com' }, admM, rid());
+  check('responder a: se guarda en Configuración', r.ok && r.data.valor === 'servicios@cliente.com', r);
+
+  props.RESEND_API_KEY = 're_prueba_secreta';
+  const n0 = rs.sent.length; mg = mails.length;
+  r = call('admin.mail.test', { correo: 'prueba@ejemplo.com' }, admM, rid());
+  const t = rs.sent[rs.sent.length - 1];
+  check('con la clave sale por Resend con el remitente del dominio y responder a Servicios', r.ok && r.data.proveedor === 'Resend' && rs.sent.length === n0 + 1 && mails.length === mg &&
+    t.from === 'FoodTrack <notificaciones@foodtrack.com.mx>' && t.reply_to === 'servicios@cliente.com' && t.headers.Authorization === 'Bearer re_prueba_secreta' && /img\/logo\.png/.test(t.html), [r, t && t.from]);
+
+  const bz = { planta_id: 'PLT-JUV', servicio_id: 'SRV-JUV-05', detectada: nowL(), tipo_id: 'TIP-16', descripcion: 'Aviso por Resend' };
+  const fz = call('inc.create', bz, enfZ, rid()).data.folio;
+  const n1 = rs.sent.length;
+  runQueue();
+  const av = rs.sent.slice(n1).find(x => x.subject.includes(fz));
+  check('el aviso de incidencia sale por Resend al supervisor con copia al coordinador, con enlace y asunto FoodTrack', av && av.to[0] === 'comedor.juv@prov.com' && av.cc[0] === 'coord@prov.com' &&
+    /^FoodTrack · Nueva incidencia/.test(av.subject) && /proveedor\.html#t=/.test(av.text) && !!av.headers['Idempotency-Key'], av && av.subject);
+  const n2 = rs.sent.length;
+  vm.runInContext(`sendMail_({ to: 'x@ejemplo.com', subject: 'a', text: 'b', clave: 'misma' }); sendMail_({ to: 'x@ejemplo.com', subject: 'a', text: 'b', clave: 'misma' })`, ctx);
+  check('la misma clave no duplica el correo en Resend', rs.sent.length === n2 + 1);
+
+  rs.status = 500; mg = mails.length;
+  r = call('admin.mail.test', { correo: 'prueba@ejemplo.com' }, admM, rid());
+  rs.status = 200;
+  st = call('admin.mail.status', {}, admM).data;
+  check('si Resend falla, sale por Gmail y queda el error en el registro', r.ok && r.data.proveedor === 'Gmail' && mails.length === mg + 1 &&
+    st.rows.some(x => x.proveedor === 'Resend' && x.estado === 'Error' && /500/.test(x.error)) && st.rows.some(x => x.estado === 'Enviado (respaldo)'), st.rows.slice(0, 3));
+
+  vm.runInContext(`setProp_('MAIL_RESEND_CNT', JSON.stringify({ d: nowIso_().slice(0, 10), nd: 100, m: nowIso_().slice(0, 7), nm: 100 }))`, ctx);
+  mg = mails.length; const n3 = rs.sent.length;
+  r = call('admin.mail.test', { correo: 'prueba@ejemplo.com' }, admM, rid());
+  check('al llegar a 100 en el día, usa Gmail', r.ok && r.data.proveedor === 'Gmail' && rs.sent.length === n3 && mails.length === mg + 1);
+  st = call('admin.mail.status', {}, admM).data;
+  check('el estado muestra envíos del día y el registro, sin exponer la clave', st.resend === true && st.resend_hoy === 100 && st.rows.length > 3 && !JSON.stringify(st).includes('re_prueba_secreta'));
+  check('la clave no queda en ninguna hoja', !sheetText().includes('re_prueba_secreta'));
+  check('el registro de correos no guarda los códigos de acceso', !st.rows.some(x => /\d{6}/.test(x.asunto)) && st.rows.some(x => x.asunto === 'Código de acceso'));
+  delete props.RESEND_API_KEY;
+}
+
 console.log(`\n${pass} correctas, ${fail} fallidas`);
 process.exit(fail ? 1 : 0);

@@ -1823,12 +1823,13 @@
       $$('[data-cedit]').forEach(function (b) { b.onclick = function () { S.cEdit = S.contacts.filter(function (c) { return c.contacto_id === b.dataset.cedit; })[0]; cfgContacts(); }; });
     }).catch(cfgError);
   }
-  var PNAME = { plazo_respuesta_horas: 'Plazo de primera respuesta (horas)', enlace_dias_tras_cierre: 'Días que el enlace sigue abierto tras el cierre', roles_validan: 'Quién aprueba prórrogas, valida y cierra' };
+  var PNAME = { plazo_respuesta_horas: 'Plazo de primera respuesta (horas)', enlace_dias_tras_cierre: 'Días que el enlace sigue abierto tras el cierre', roles_validan: 'Quién aprueba prórrogas, valida y cierra', correo_responder_a: 'Las respuestas a los correos llegan a' };
   function cfgParams() {
     FH.call('admin.params.list').then(function (rows) {
       $('#cfg').innerHTML = '<h2>Parámetros del seguimiento</h2>' + rows.map(function (p) {
         var ctl = p.clave === 'roles_validan'
           ? '<select id="p-' + p.clave + '">' + [['enf,ser', 'Enfermería y Servicios'], ['enf', 'Solo Enfermería'], ['ser', 'Solo Servicios']].map(function (o) { return '<option value="' + o[0] + '"' + (p.valor === o[0] || (p.valor === 'ser,enf' && o[0] === 'enf,ser') ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') + '</select>'
+          : p.clave === 'correo_responder_a' ? '<input id="p-' + p.clave + '" type="email" maxlength="120" placeholder="correo@empresa.com" value="' + esc(p.valor) + '">'
           : '<input id="p-' + p.clave + '" type="number" min="1" step="1" inputmode="numeric" value="' + esc(p.valor) + '">';
         return '<form class="form" data-param="' + p.clave + '" novalidate><div class="field"><label for="p-' + p.clave + '">' + esc(PNAME[p.clave] || p.clave) + '</label>' + ctl + '<small class="muted">' + esc(p.descripcion) + '</small></div>' +
           '<div class="field" style="align-self:end"><button class="btn" type="submit">Guardar</button><p class="err" role="alert" style="margin:0"></p></div></form>';
@@ -1845,16 +1846,40 @@
     }).catch(cfgError);
   }
   var NEST = { Pendiente: 'p-sol', Enviada: 'p-cer', Error: 'p-ven', Omitida: 'p-neu' };
+  var MOD = { incidencia: 'Incidencia', auditoria: 'Auditoría', resumen: 'Resumen diario', acceso: 'Código de acceso', encuesta: 'Encuesta', prueba: 'Prueba' };
   function cfgMail() {
-    FH.call('admin.notif.list').then(function (d) {
+    Promise.all([FH.call('admin.notif.list'), FH.call('admin.mail.status')]).then(function (x) {
+      var d = x[0], m = x[1];
       var pend = d.rows.filter(function (r) { return r.estado === 'Pendiente'; });
-      $('#cfg').innerHTML = '<div class="summary"><div><span>Correos disponibles hoy</span><b>' + esc(d.cuota) + '</b></div><div><span>Pendientes de enviar</span><b>' + pend.length + '</b></div></div>' +
+      var prov = m.resend ? 'Resend · ' + esc(m.remitente) : 'Gmail de la cuenta del sistema';
+      $('#cfg').innerHTML = '<h2>Envío de correos</h2>' +
+        '<div class="summary"><div><span>Se envía por</span><b>' + prov + '</b></div>' +
+        (m.resend ? '<div><span>Resend hoy / este mes</span><b>' + esc(m.resend_hoy) + ' de ' + esc(m.tope_dia) + ' · ' + esc(m.resend_mes) + ' de ' + esc(m.tope_mes) + '</b></div>' : '') +
+        '<div><span>Respaldo Gmail disponible hoy</span><b>' + esc(m.gmail_cuota) + '</b></div><div><span>Pendientes de enviar</span><b>' + pend.length + '</b></div></div>' +
+        (m.resend ? '' : '<div class="note">' + I('info', 18) + '<div><b>Resend no está activo</b>Falta la propiedad del script RESEND_API_KEY. Mientras tanto los correos salen por Gmail.</div></div>') +
+        '<p class="muted" style="font-size:13px;margin:0">' + (m.responder_a ? 'Si alguien contesta un correo, la respuesta llega a ' + esc(m.responder_a) + '.' : 'Nadie puede contestar los correos: define a quién llegan las respuestas en Parámetros.') +
+        ' Si Resend falla o llega a su tope, el correo sale por Gmail.</p>' +
+        '<form class="form" id="mt-form" novalidate style="margin-top:14px"><div class="field"><label for="mt-to">Enviar un correo de prueba a</label><input id="mt-to" type="email" maxlength="120" placeholder="correo@empresa.com" value="' + esc(S.me.correo) + '"></div>' +
+        '<div class="field" style="align-self:end"><button class="btn" type="submit" id="mt-go">' + I('mail', 18) + 'Enviar prueba</button><p class="err" role="alert" style="margin:0" id="mt-err"></p></div></form>' +
         (pend.some(function (r) { return r.error; }) ? '<div class="note warn">' + I('triangle-alert', 18) + '<div><b>Hay avisos detenidos</b>' + esc(pend.filter(function (r) { return r.error; })[0].error) + '</div></div>' : '') +
-        '<p class="muted" style="font-size:13px;margin:0">Los avisos se envían cada 15 minutos. Si se acaba la cuota del día, salen al día siguiente.</p>' +
+        '<h3 style="margin-top:22px">Correos enviados</h3>' +
+        (m.rows.length ? tbl(['Fecha', 'Tipo', 'Para', 'Asunto', 'Medio', 'Estado'], m.rows.map(function (r) {
+          var ok = /^Enviado/.test(r.estado);
+          return [esc(fmtDate(r.fecha)), esc(MOD[r.modulo] || r.modulo || '—'), esc(r.destinatarios || '—'), esc(r.asunto), esc(r.proveedor),
+            '<span class="pill ' + (ok ? 'p-cer' : 'p-ven') + '">' + esc(r.estado) + '</span>' + (r.error ? '<br><small class="muted">' + esc(r.error) + '</small>' : '')];
+        })) : '<p class="muted">Todavía no hay correos registrados.</p>') +
+        '<h3 style="margin-top:22px">Avisos programados</h3><p class="muted" style="font-size:13px;margin:0">Los avisos se envían cada 15 minutos. Si se acaba la cuota del día, salen al día siguiente.</p>' +
         tbl(['Fecha', 'Aviso', 'Folio', 'Para', 'Estado'], d.rows.map(function (r) {
           return [esc(fmtDate(r.fecha)), esc(AVISO[r.plantilla] || (r.plantilla === 'resumen' ? 'Resumen diario' : r.plantilla)), r.plantilla === 'resumen' ? '—' : '<a href="#seguimiento/' + encodeURIComponent(r.folio) + '">' + esc(r.folio) + '</a>',
             esc(r.destinatarios || '—'), '<span class="pill ' + (NEST[r.estado] || 'p-neu') + '">' + esc(r.estado) + '</span>' + (r.error && r.estado !== 'Enviada' ? '<br><small class="muted">' + esc(r.error) + '</small>' : '')];
         }));
+      $('#mt-form').onsubmit = function (ev) {
+        ev.preventDefault();
+        var b = $('#mt-go'); b.disabled = true; $('#mt-err').textContent = '';
+        FH.call('admin.mail.test', { correo: $('#mt-to').value.trim() }, { write: true })
+          .then(function (r) { toast('Prueba enviada por ' + r.proveedor); cfgMail(); })
+          .catch(function (err) { $('#mt-err').textContent = err.message; b.disabled = false; });
+      };
     }).catch(cfgError);
   }
   function cfgPlants() {

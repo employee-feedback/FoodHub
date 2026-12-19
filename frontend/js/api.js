@@ -38,7 +38,7 @@
   var READS = { 'inc.summary': 1, 'inc.list': 1, 'aud.list': 1, 'eva.list': 1, 'eva.get': 1, 'eva.history': 1, 'rep.month': 1 };
   // Consultas que no cambian datos: no borran lo guardado en memoria. Cualquier otra acción sí lo borra.
   var SAFE = { 'auth.me': 1, 'catalog.get': 1, 'sys.health': 1, 'inc.get': 1, 'aud.get': 1, 'inc.evidence.get': 1, 'aud.evidence.get': 1,
-    'admin.users.list': 1, 'admin.contacts.list': 1, 'admin.params.list': 1, 'admin.notif.list': 1, 'admin.log.list': 1, 'admin.enc.status': 1 };
+    'admin.users.list': 1, 'admin.contacts.list': 1, 'admin.params.list': 1, 'admin.notif.list': 1, 'admin.log.list': 1, 'admin.enc.status': 1, 'admin.mail.status': 1 };
   var MEM = {};
   function memKey(action, payload) { return action + '|' + JSON.stringify(payload || {}); }
 

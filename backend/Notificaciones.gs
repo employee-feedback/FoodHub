@@ -119,7 +119,7 @@ function mailFor_(plantilla, inc, datos, link) {
     lines.map(function (l) { return '<p style="margin:0 0 10px">' + escHtml_(l) + '</p>'; }).join('') +
     (link ? '<p style="margin:20px 0"><a href="' + escHtml_(link) + '" style="background:#087F8C;color:#fff;padding:10px 18px;border-radius:8px;text-decoration:none;font-weight:bold">Abrir el folio</a></p>' +
       '<p style="color:#52667D;font-size:12px">' + escHtml_(foot) + '</p>' : '') + '</div>';
-  return { subject: 'FoodHub · ' + subject, text: text, html: html };
+  return { subject: 'FoodTrack · ' + subject, text: text, html: html };
 }
 
 // ---------------- cola ----------------
@@ -195,13 +195,11 @@ function sendQueue_() {
       continue;
     }
     var need = rc.to.length + rc.cc.length;
-    if (MailApp.getRemainingDailyQuota() < need) { out.sin_cuota = true; out.pendientes += rows.length - i; break; }
+    if (!mailCanSend_(need)) { out.sin_cuota = true; out.pendientes += rows.length - i; break; }
     var token = tpl.sinEnlace ? '' : withLock_(function () { return issueToken_(inc.folio); });
     var m = mailFor_(n.plantilla, inc, parseJson_(n.datos), token ? provLink_(token) : '');
     try {
-      var msg = { to: rc.to.join(','), subject: m.subject, body: m.text, htmlBody: m.html, name: 'FoodHub' };
-      if (rc.cc.length) msg.cc = rc.cc.join(',');
-      MailApp.sendEmail(msg);
+      sendMail_({ to: rc.to, cc: rc.cc, subject: m.subject, text: m.text, html: m.html, modulo: 'incidencia', entidad_id: inc.folio, plantilla: n.plantilla, clave: n.notificacion_id });
     } catch (e) {
       if (token) withLock_(function () { updateQuiet_('TRX_TokensAcceso', findBy_('TRX_TokensAcceso', 'token_hash', hashToken_('prov|' + token)).token_id, { revocado: 'SI' }); });
       var k = Number(n.intentos || 0) + 1;
@@ -271,7 +269,7 @@ function resumenDiario() {
     var sinAud = plantas.filter(function (p) { return sinAuditoria.indexOf(p) >= 0; });
     if (sinAud.length) sections.push({ t: 'Plantas sin auditoría programada este mes', plantas: sinAud });
     if (!sections.length) return;
-    if (MailApp.getRemainingDailyQuota() < 1) { out.sin_cuota = true; return; }
+    if (!mailCanSend_(1)) { out.sin_cuota = true; return; }
     var name = function (r) { return (catRow_('CAT_Plantas', 'planta_id', r.planta_id) || {}).nombre + ' · ' + ((catRow_('CAT_TiposIncidencia', 'tipo_id', r.tipo_id) || {}).nombre || r.tipo_id); };
     var plantName = function (p) { return (catRow_('CAT_Plantas', 'planta_id', p) || {}).nombre || p; };
     var text = sections.map(function (s) {
@@ -287,7 +285,7 @@ function resumenDiario() {
     var total = sections.reduce(function (s, x) { return s + (x.items ? x.items.length : 0); }, 0);
     var asunto = total ? total + (total === 1 ? ' folio pendiente' : ' folios pendientes') : 'auditoría por programar';
     try {
-      MailApp.sendEmail({ to: correo, subject: 'FoodHub · Resumen del día: ' + asunto, body: 'Pendientes de hoy:\n\n' + text, htmlBody: html, name: 'FoodHub' });
+      sendMail_({ to: correo, subject: 'FoodTrack · Resumen del día: ' + asunto, text: 'Pendientes de hoy:\n\n' + text, html: html, modulo: 'resumen', entidad_id: hoy, plantilla: 'resumen', clave: 'resumen|' + hoy + '|' + correo });
       withLock_(function () {
         insert_('SYS_Notificaciones', { notificacion_id: uid_('NOT'), clave: 'resumen|' + hoy, plantilla: 'resumen', destinatarios: correo, entidad: 'resumen', entidad_id: hoy,
           programada: nowIso_(), enviada: nowIso_(), estado: NOTIF.ENV, error: '', intentos: 1, datos: JSON.stringify({ folios: total }) }, 'sistema');
@@ -358,6 +356,9 @@ function apiParamsSave_(admin, p) {
     var roles = v.split(',').map(function (x) { return x.trim(); }).filter(String);
     if (!roles.length || roles.some(function (x) { return x !== 'enf' && x !== 'ser'; })) throw new AppError('VALIDATION', 'Elige Enfermería, Servicios o ambos.');
     v = roles.join(',');
+  } else if (k === 'correo_responder_a') {
+    v = v.toLowerCase();
+    if (v && !/^[^\s@,;]+@[^\s@,;]+\.[^\s@,;]+$/.test(v)) throw new AppError('VALIDATION', 'Escribe un correo válido o déjalo vacío.');
   } else {
     var n = Number(v);
     if (!/^\d+$/.test(v) || n < 1 || n > 365 * 24) throw new AppError('VALIDATION', 'Escribe un número entero mayor que cero.');
@@ -373,5 +374,5 @@ function apiNotifList_() {
   var rows = all_('SYS_Notificaciones').slice(-150).reverse().map(function (n) {
     return { fecha: n.enviada || n.programada, plantilla: n.plantilla, folio: n.entidad_id, estado: n.estado, destinatarios: n.destinatarios, error: n.error };
   });
-  return { cuota: MailApp.getRemainingDailyQuota(), rows: rows };
+  return { cuota: resendLeft_() + MailApp.getRemainingDailyQuota(), rows: rows };
 }

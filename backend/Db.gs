@@ -61,7 +61,7 @@ function cachedAll_(name, seconds) {
 }
 
 // Tablas internas cuyo cambio no afecta lo que se ve en pantalla: no invalidan los resultados guardados.
-var DV_SKIP_ = { SYS_Bitacora: 1, SYS_Sesiones: 1, SYS_Idempotencia: 1, SYS_Notificaciones: 1, SYS_SyncEncuesta: 1, SYS_Contadores: 1 };
+var DV_SKIP_ = { SYS_Bitacora: 1, SYS_Sesiones: 1, SYS_Idempotencia: 1, SYS_Notificaciones: 1, SYS_SyncEncuesta: 1, SYS_Contadores: 1, SYS_Correos: 1 };
 
 function invalidate_(name) {
   var cache = CacheService.getScriptCache();

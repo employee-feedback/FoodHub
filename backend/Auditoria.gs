@@ -540,11 +540,11 @@ function sendAuditNotice_(n) {
   if (n.plantilla === 'aud_recordatorio') {
     if (a.estado !== AUD.PRG) return skip('La auditoría ya no está programada.');
     var to = String(a.responsable_enfermeria || '').toLowerCase();
-    if (MailApp.getRemainingDailyQuota() < 1) return 'sin_cuota';
+    if (!mailCanSend_(1)) return 'sin_cuota';
     var base = String(prop_('FRONTEND_URL') || APP.FRONTEND_URL).replace(/\/?$/, '/');
     var link = base + '#auditoria/' + a.programacion_id;
     var cuando = datos.cuando === 'hoy' ? 'hoy' : 'mañana';
-    var subject = 'FoodHub · Auditoría de ' + planta + ' ' + cuando + ' a las ' + String(a.fecha).slice(11, 16);
+    var subject = 'FoodTrack · Auditoría de ' + planta + ' ' + cuando + ' a las ' + String(a.fecha).slice(11, 16);
     var lines = ['Tienes programada la auditoría mensual del comedor de ' + planta + ' el ' + fmtLocal_(a.fecha) + '.',
       a.contacto_proveedor ? 'Acompaña por el comedor: ' + a.contacto_proveedor + '.' : '', 'Ábrela desde la tablet para capturarla.'].filter(String);
     return audMail_(n, { to: to, subject: subject, body: lines.join('\n') + '\n\n' + link,
@@ -560,13 +560,13 @@ function sendAuditNotice_(n) {
       updateQuiet_('SYS_Notificaciones', n.notificacion_id, { error: 'Falta el correo del concesionario de esa planta en Configuración → Contactos.' });
       return 'pendiente';
     }
-    if (MailApp.getRemainingDailyQuota() < sup.length) return 'sin_cuota';
+    if (!mailCanSend_(sup.length)) return 'sin_cuota';
     var enf = userNames_()[String(a.responsable_enfermeria).toLowerCase()] || 'Enfermería';
     var hora = String(a.fecha).slice(11, 16);
     var av = ['Hoy a las ' + hora + ' se realizará la auditoría mensual del comedor de ' + planta + '.',
       'La realizará ' + enf + ' (Enfermería). Por favor asigna a una persona del comedor para que la acompañe en el recorrido.',
       'Este aviso es solo informativo; no necesitas responderlo.'];
-    return audMail_(n, { to: sup.join(','), subject: 'FoodHub · Auditoría del comedor de ' + planta + ' hoy a las ' + hora, body: av.join('\n\n'),
+    return audMail_(n, { to: sup.join(','), subject: 'FoodTrack · Auditoría del comedor de ' + planta + ' hoy a las ' + hora, body: av.join('\n\n'),
       htmlBody: '<div style="font-family:Arial,sans-serif;font-size:14px;color:#1F2933;max-width:560px">' + av.map(function (l) { return '<p style="margin:0 0 10px">' + escHtml_(l) + '</p>'; }).join('') + '</div>' }, []);
   }
 
@@ -579,7 +579,7 @@ function sendAuditNotice_(n) {
       return 'pendiente';
     }
     var cc = contacts_('coordinador', a.planta_id).filter(function (x) { return rc.indexOf(x) < 0; });   // copia al coordinador (10 dic 2026)
-    if (MailApp.getRemainingDailyQuota() < rc.length + cc.length) return 'sin_cuota';
+    if (!mailCanSend_(rc.length + cc.length)) return 'sin_cuota';
     var tokens = withLock_(function () { return incs.map(function (r) { return issueToken_(r.folio); }); });
     var limite = Number(param_('plazo_respuesta_horas')) || 24;
     var items = incs.map(function (r, i) { var d = parseJson_(r.datos); return { folio: r.folio, texto: d.seccion + ': ' + d.punto, obs: r.descripcion, link: provLink_(tokens[i]) }; });
@@ -593,7 +593,7 @@ function sendAuditNotice_(n) {
         return '<div style="border:1px solid #D9E2EC;border-radius:8px;padding:12px 14px;margin:0 0 10px"><b>' + escHtml_(x.folio) + '</b><br>' + escHtml_(x.texto) +
           '<br><span style="color:#52667D">Observación: ' + escHtml_(x.obs) + '</span><br><a href="' + escHtml_(x.link) + '" style="display:inline-block;margin-top:8px;color:#087F8C;font-weight:bold">Abrir el folio</a></div>';
       }).join('') + '<p style="color:#52667D;font-size:12px">' + escHtml_(foot) + '</p></div>';
-    var msgH = { to: rc.join(','), subject: 'FoodHub · Hallazgos de la auditoría · ' + planta + ' (' + items.length + ')', body: text, htmlBody: html };
+    var msgH = { to: rc.join(','), subject: 'FoodTrack · Hallazgos de la auditoría · ' + planta + ' (' + items.length + ')', body: text, htmlBody: html };
     if (cc.length) msgH.cc = cc.join(',');
     var r = audMail_(n, msgH, tokens);
     if (r === 'enviada') {
@@ -611,8 +611,8 @@ function sendAuditNotice_(n) {
 
 function audMail_(n, msg, tokens) {
   try {
-    msg.name = 'FoodHub';
-    MailApp.sendEmail(msg);
+    msg.modulo = 'auditoria'; msg.entidad_id = n.entidad_id; msg.plantilla = n.plantilla; msg.clave = n.notificacion_id;
+    sendMail_(msg);
   } catch (e) {
     withLock_(function () {
       tokens.forEach(function (t) {
