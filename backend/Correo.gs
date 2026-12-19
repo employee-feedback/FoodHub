@@ -47,10 +47,9 @@ function mailList_(v) {
 }
 
 /** Diseño institucional: encabezado con el logo, contenido y pie. */
-function mailLayout_(inner, replyTo) {
+function mailLayout_(inner) {
   var base = String(prop_('FRONTEND_URL') || APP.FRONTEND_URL).replace(/\/?$/, '/');
-  var foot = replyTo ? 'Correo automático de FoodTrack. Si tienes dudas, responde a este correo y le llegará a Servicios.'
-    : 'Correo automático de FoodTrack. Por favor no respondas a este correo.';
+  var foot = 'Correo automático de FoodTrack, solo de notificación. No respondas a este correo.';
   return '<div style="background:#F5F7FA;padding:24px 12px;font-family:Arial,Helvetica,sans-serif">' +
     '<div style="max-width:600px;margin:0 auto;background:#ffffff;border:1px solid #D9E2EC;border-radius:12px;overflow:hidden">' +
     '<div style="padding:18px 24px;border-bottom:1px solid #E4E9EF"><img src="' + escHtml_(base + 'img/logo.png') + '" alt="FoodTrack" width="170" style="display:block;height:auto;border:0"></div>' +
@@ -79,15 +78,13 @@ function sendMail_(m) {
   if (!to.length) throw new AppError('VALIDATION', 'El correo no tiene destinatario.');
   var n = to.length + cc.length, dest = to.concat(cc).join(', ');
   var text = m.text || m.body || '', inner = m.html || m.htmlBody || '<p>' + escHtml_(text).replace(/\n/g, '<br>') + '</p>';
-  var replyTo = param_('correo_responder_a');
-  var html = mailLayout_(inner, replyTo);
+  var html = mailLayout_(inner);
   var subject = String(m.subject || '');
   var key = prop_('RESEND_API_KEY'), fallo = '';
 
   if (key && resendLeft_() >= n) {
     var body = { from: MAIL.NAME + ' <' + (prop_('MAIL_FROM') || MAIL.FROM) + '>', to: to, subject: subject, html: html, text: text };
     if (cc.length) body.cc = cc;
-    if (replyTo) body.reply_to = replyTo;
     var headers = { Authorization: 'Bearer ' + key };
     if (m.clave) headers['Idempotency-Key'] = String(m.clave).slice(0, 256);
     try {
@@ -115,7 +112,6 @@ function sendMail_(m) {
   }
   var msg = { to: to.join(','), subject: subject, body: text, htmlBody: html, name: MAIL.NAME };
   if (cc.length) msg.cc = cc.join(',');
-  if (replyTo) msg.replyTo = replyTo;
   try {
     MailApp.sendEmail(msg);
   } catch (e2) {
@@ -137,7 +133,7 @@ function apiMailStatus_() {
     });
   } catch (e) { /* la hoja se crea al correr setup */ }
   return {
-    resend: !!prop_('RESEND_API_KEY'), remitente: MAIL.NAME + ' <' + (prop_('MAIL_FROM') || MAIL.FROM) + '>', responder_a: param_('correo_responder_a'),
+    resend: !!prop_('RESEND_API_KEY'), remitente: MAIL.NAME + ' <' + (prop_('MAIL_FROM') || MAIL.FROM) + '>',
     resend_hoy: c.nd, resend_mes: c.nm, tope_dia: MAIL.DIA, tope_mes: MAIL.MES, gmail_cuota: MailApp.getRemainingDailyQuota(), rows: rows
   };
 }

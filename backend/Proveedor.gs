@@ -18,8 +18,7 @@ var PROV_RATE = 60;   // peticiones por minuto por enlace
 var PARAM_DEFAULTS = {
   plazo_respuesta_horas: ['24', 'Horas que tiene el concesionario para la primera respuesta, desde que sale el aviso.'],
   enlace_dias_tras_cierre: ['30', 'Días que el enlace sigue abriendo el folio después del cierre (solo consulta).'],
-  roles_validan: ['enf,ser', 'Roles que aprueban prórrogas, validan soluciones y cierran: enf, ser o ambos.'],
-  correo_responder_a: ['', 'Si alguien contesta un correo de FoodTrack, la respuesta llega a este correo (por ejemplo, Servicios). Vacío: no se pueden contestar.']
+  roles_validan: ['enf,ser', 'Roles que aprueban prórrogas, validan soluciones y cierran: enf, ser o ambos.']
 };
 
 function param_(k) {

@@ -356,9 +356,6 @@ function apiParamsSave_(admin, p) {
     var roles = v.split(',').map(function (x) { return x.trim(); }).filter(String);
     if (!roles.length || roles.some(function (x) { return x !== 'enf' && x !== 'ser'; })) throw new AppError('VALIDATION', 'Elige Enfermería, Servicios o ambos.');
     v = roles.join(',');
-  } else if (k === 'correo_responder_a') {
-    v = v.toLowerCase();
-    if (v && !/^[^\s@,;]+@[^\s@,;]+\.[^\s@,;]+$/.test(v)) throw new AppError('VALIDATION', 'Escribe un correo válido o déjalo vacío.');
   } else {
     var n = Number(v);
     if (!/^\d+$/.test(v) || n < 1 || n > 365 * 24) throw new AppError('VALIDATION', 'Escribe un número entero mayor que cero.');

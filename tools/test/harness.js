@@ -900,17 +900,13 @@ console.log('Correo: Resend con respaldo de Gmail');
   check('la prueba sale por Gmail con el diseño de FoodTrack', r.ok && r.data.proveedor === 'Gmail' && mails.length === mg + 1 && /img\/logo\.png/.test(mails[mails.length - 1].htmlBody) && mails[mails.length - 1].name === 'FoodTrack', r);
   check('Enfermería no puede enviar pruebas', !call('admin.mail.test', { correo: 'x@ejemplo.com' }, enfZ, rid()).ok);
   check('la prueba valida el correo', !call('admin.mail.test', { correo: 'no-es-correo' }, admM, rid()).ok);
-  r = call('admin.params.save', { clave: 'correo_responder_a', valor: 'mal' }, admM, rid());
-  check('responder a: valida el correo', !r.ok);
-  r = call('admin.params.save', { clave: 'correo_responder_a', valor: 'Servicios@Cliente.com' }, admM, rid());
-  check('responder a: se guarda en Configuración', r.ok && r.data.valor === 'servicios@cliente.com', r);
 
   props.RESEND_API_KEY = 're_prueba_secreta';
   const n0 = rs.sent.length; mg = mails.length;
   r = call('admin.mail.test', { correo: 'prueba@ejemplo.com' }, admM, rid());
   const t = rs.sent[rs.sent.length - 1];
-  check('con la clave sale por Resend con el remitente del dominio y responder a Servicios', r.ok && r.data.proveedor === 'Resend' && rs.sent.length === n0 + 1 && mails.length === mg &&
-    t.from === 'FoodTrack <notificaciones@foodtrack.com.mx>' && t.reply_to === 'servicios@cliente.com' && t.headers.Authorization === 'Bearer re_prueba_secreta' && /img\/logo\.png/.test(t.html), [r, t && t.from]);
+  check('con la clave sale por Resend con el remitente del dominio, solo de notificación', r.ok && r.data.proveedor === 'Resend' && rs.sent.length === n0 + 1 && mails.length === mg &&
+    t.from === 'FoodTrack <notificaciones@foodtrack.com.mx>' && !t.reply_to && /solo de notificación/.test(t.html) && t.headers.Authorization === 'Bearer re_prueba_secreta' && /img\/logo\.png/.test(t.html), [r, t && t.from]);
 
   const bz = { planta_id: 'PLT-JUV', servicio_id: 'SRV-JUV-05', detectada: nowL(), tipo_id: 'TIP-16', descripcion: 'Aviso por Resend' };
   const fz = call('inc.create', bz, enfZ, rid()).data.folio;

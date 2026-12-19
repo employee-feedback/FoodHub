@@ -183,15 +183,14 @@ Mientras el folio está **Registrada** (el comedor no ha respondido), Enfermerí
 
 ### Actualización 0.9.7: correos con Resend (FoodTrack <notificaciones@foodtrack.com.mx>)
 
-Todos los correos (código de acceso, avisos al concesionario, recordatorios, auditoría, resumen diario y alertas) salen por un solo servicio (`Correo.gs`): primero por Resend con el dominio propio y, si falta la clave, Resend falla o se llega al tope del plan (100 al día / 3,000 al mes, contando cada destinatario), por Gmail. Cada envío queda en la hoja **SYS_Correos** del libro de bitácora (sin guardar códigos de acceso) y se ve en **Configuración → Correos**, donde también hay una prueba de envío.
+Todos los correos (código de acceso, avisos al concesionario, recordatorios, auditoría, resumen diario y alertas) salen por un solo servicio (`Correo.gs`): primero por Resend con el dominio propio y, si falta la clave, Resend falla o se llega al tope del plan (100 al día / 3,000 al mes, contando cada destinatario), por Gmail. Cada envío queda en la hoja **SYS_Correos** del libro de bitácora (sin guardar códigos de acceso). Los correos son solo de notificación: el pie pide no responderlos y se ve en **Configuración → Correos**, donde también hay una prueba de envío.
 
 1. **Clave:** en Apps Script → ⚙️ Configuración del proyecto → Propiedades de la secuencia de comandos → **Agregar propiedad**: nombre `RESEND_API_KEY`, valor la clave de Resend. No la pegues en ningún otro lugar.
 2. **Archivo nuevo** `Correo.gs` (copia su contenido).
 3. **Reemplaza** `Api.gs`, `Auth.gs`, `Auditoria.gs`, `Config.gs`, `Db.gs`, `Encuesta.gs`, `Notificaciones.gs`, `Proveedor.gs`, `Schema.gs` y el manifiesto `appsscript.json` (para verlo: Configuración del proyecto → "Mostrar el archivo de manifiesto appsscript.json"). Agrega el permiso para conectarse a servicios externos.
 4. Ejecuta **setup** y **autoriza** el permiso nuevo (crea la hoja SYS_Correos).
 5. **Nueva versión**. La URL `/exec` debe decir `"version":"0.9.7"`.
-6. En **Configuración → Parámetros**, escribe en "Las respuestas a los correos llegan a" el correo de Servicios.
-7. En **Configuración → Correos**, envía una prueba: debe decir "Prueba enviada por Resend".
+6. En **Configuración → Correos**, envía una prueba: debe decir "Prueba enviada por Resend".
 
 ## Reglas de seguridad
 
